@@ -14,6 +14,7 @@ import {
 } from './config.js'
 import { mcpClient } from './protocol.js'
 import type { McpCachedTool, McpServerAuth, McpServerConfig } from './types.js'
+import { SettingsSwitch } from '../SettingsSwitch.js'
 import styles from './McpSettingsViews.module.css'
 
 type AuthKind = McpServerAuth['type']
@@ -76,16 +77,11 @@ export const McpServerListView = ({
                       <span className={styles.rowLabel}>{server.name}</span>
                       <span className={styles.rowSubtitle}>{subtitle}</span>
                     </button>
-                    <button
-                      type="button"
-                      className={styles.switch}
-                      role="switch"
-                      aria-label={server.name}
-                      aria-checked={server.enabled}
-                      onClick={() => setMcpServerEnabled(server.id, !server.enabled)}
-                    >
-                      <span />
-                    </button>
+                    <SettingsSwitch
+                      label={server.name}
+                      checked={server.enabled}
+                      onToggle={() => setMcpServerEnabled(server.id, !server.enabled)}
+                    />
                   </div>
                 </div>
               )
@@ -512,16 +508,11 @@ export const McpServerDetailView = ({
                   : 'Ask before calling tools on this server when off'}
               </div>
             </div>
-            <button
-              type="button"
-              className={styles.switch}
-              role="switch"
-              aria-label={zh ? '自动允许调用' : 'Auto-approve calls'}
-              aria-checked={server.autoApprove}
-              onClick={() => setMcpServerAutoApprove(server.id, !server.autoApprove)}
-            >
-              <span />
-            </button>
+            <SettingsSwitch
+              label={zh ? '自动允许调用' : 'Auto-approve calls'}
+              checked={server.autoApprove}
+              onToggle={() => setMcpServerAutoApprove(server.id, !server.autoApprove)}
+            />
           </div>
         </div>
       </div>
@@ -573,16 +564,11 @@ export const McpServerDetailView = ({
                       <div className={styles.rowSubtitle}>{tool.description}</div>
                     ) : null}
                   </div>
-                  <button
-                    type="button"
-                    className={styles.switch}
-                    role="switch"
-                    aria-label={tool.name}
-                    aria-checked={checked}
-                    onClick={() => setMcpToolEnabled(server.id, tool.name, !checked)}
-                  >
-                    <span />
-                  </button>
+                  <SettingsSwitch
+                    label={tool.name}
+                    checked={checked}
+                    onToggle={() => setMcpToolEnabled(server.id, tool.name, !checked)}
+                  />
                 </div>
               </div>
             )

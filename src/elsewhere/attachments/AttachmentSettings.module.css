@@ -32,37 +32,6 @@
   line-height: 18px;
 }
 
-.switch {
-  position: relative;
-  flex: 0 0 44px;
-  width: 44px;
-  height: 26px;
-  padding: 0;
-  border: none;
-  border-radius: 13px;
-  background-color: var(--dsw-alias-border-l2);
-  cursor: pointer;
-
-  span {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background-color: var(--dsw-static-neutral-bluish-00);
-    transition: transform 160ms ease-in-out;
-  }
-
-  &[aria-checked='true'] {
-    background-color: var(--dsw-alias-brand-primary);
-  }
-
-  &[aria-checked='true'] span {
-    transform: translateX(18px);
-  }
-}
-
 .segmented {
   display: flex;
   flex: 0 0 auto;
@@ -88,19 +57,6 @@
   box-shadow: var(--dsw-shadow-lv1);
 }
 
-.cards {
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.cards .card {
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: var(--dsw-alias-bg-layer-2);
-  box-shadow: none;
-}
-
-
 @media not all and (min-width: 560px) {
   .segmented {
     flex: 1 1 auto;
@@ -123,32 +79,4 @@
     width: 100%;
     margin-top: 12px;
   }
-}
-
-[data-android] .switch {
-  flex-basis: 52px;
-  width: 52px;
-  height: 32px;
-  border-radius: 20px;
-  background: #e5e5e5;
-  transition: background-color 160ms;
-}
-
-[data-android] .switch span {
-  top: 4px;
-  left: 4px;
-  width: 24px;
-  height: 24px;
-}
-
-[data-android] .switch[aria-checked='true'] {
-  background: #22c55e;
-}
-
-[data-android] .switch[aria-checked='true'] span {
-  transform: translateX(20px);
-}
-
-[data-android][data-ds-dark-theme] .switch:not([aria-checked='true']) {
-  background: #48484a;
 }

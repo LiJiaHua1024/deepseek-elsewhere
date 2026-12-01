@@ -32,6 +32,7 @@ import {
   useSearchToolsConfig,
 } from './config.js'
 import { testSearchEngine } from './providers.js'
+import { SettingsSwitch } from '../SettingsSwitch.js'
 import styles from './SearchToolsSettings.module.css'
 
 type TestStatus =
@@ -352,16 +353,11 @@ export const SearchToolsSettings = ({
               {zh ? '关闭时使用 DeepSeek 内置搜索' : 'Uses DeepSeek built-in search when off'}
             </div>
           </div>
-          <button
-            type="button"
-            className={styles.switch}
-            role="switch"
-            aria-label={officialLabel}
-            aria-checked={useExternalOnOfficial}
-            onClick={() => setUseExternalOnOfficial(!useExternalOnOfficial)}
-          >
-            <span />
-          </button>
+          <SettingsSwitch
+            label={officialLabel}
+            checked={useExternalOnOfficial}
+            onToggle={() => setUseExternalOnOfficial(!useExternalOnOfficial)}
+          />
         </div>
       </div>
 
@@ -396,22 +392,17 @@ export const SearchToolsSettings = ({
                 )
               ) : null}
             </div>
-            <button
-              type="button"
-              className={styles.switch}
-              role="switch"
-              aria-label={zh ? 'Python 执行' : 'Python execution'}
-              aria-checked={pythonChecked}
-              onClick={() => {
+            <SettingsSwitch
+              label={zh ? 'Python 执行' : 'Python execution'}
+              checked={pythonChecked}
+              onToggle={() => {
                 if (android && pyodide.downloading && !pyodide.installed) {
                   cancelPyodideDownload()
                 } else {
                   togglePythonTool(!(pythonEnabled && pyodide.installed))
                 }
               }}
-            >
-              <span />
-            </button>
+            />
           </div>
           {android && pyodide.downloading ? (
             <div className={styles.progressRow}>
@@ -435,16 +426,11 @@ export const SearchToolsSettings = ({
             <div className={styles.rowText}>
               <div className={styles.rowLabel}>{zh ? '历史对话检索' : 'Search history'}</div>
             </div>
-            <button
-              type="button"
-              className={styles.switch}
-              role="switch"
-              aria-label={zh ? '历史对话检索' : 'Search history'}
-              aria-checked={historySearchEnabled}
-              onClick={() => setHistorySearchEnabled(!historySearchEnabled)}
-            >
-              <span />
-            </button>
+            <SettingsSwitch
+              label={zh ? '历史对话检索' : 'Search history'}
+              checked={historySearchEnabled}
+              onToggle={() => setHistorySearchEnabled(!historySearchEnabled)}
+            />
           </div>
         </div>
       </div>

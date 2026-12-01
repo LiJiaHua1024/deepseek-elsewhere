@@ -1,16 +1,17 @@
 import clsx from 'clsx'
 import { setCustomPdfMode, setSliceLongImage, useElsewherePrefs } from '../preferences.js'
 import { useIsZh } from '../text.js'
+import { SettingsSwitch } from '../SettingsSwitch.js'
 import styles from './AttachmentSettings.module.css'
 
-export const AttachmentSettings = ({ cards = false }: { cards?: boolean }) => {
+export const AttachmentSettings = () => {
   const zh = useIsZh()
   const sliceLongImage = useElsewherePrefs((state) => state.sliceLongImage)
   const customPdfMode = useElsewherePrefs((state) => state.customPdfMode)
   const sliceLabel = zh ? '长图自动切分' : 'Slice long images'
   const pdfLabel = zh ? '第三方接口 PDF 处理' : 'PDF handling for custom APIs'
   return (
-    <div className={clsx(styles.group, cards && styles.cards)}>
+    <div className={styles.group}>
       <div className={styles.card}>
         <div className={styles.row}>
           <div className={styles.text}>
@@ -21,16 +22,11 @@ export const AttachmentSettings = ({ cards = false }: { cards?: boolean }) => {
                 : 'Slice very long screenshots for custom APIs to keep text sharp'}
             </div>
           </div>
-          <button
-            type="button"
-            className={styles.switch}
-            role="switch"
-            aria-label={sliceLabel}
-            aria-checked={sliceLongImage}
-            onClick={() => setSliceLongImage(!sliceLongImage)}
-          >
-            <span />
-          </button>
+          <SettingsSwitch
+            label={sliceLabel}
+            checked={sliceLongImage}
+            onToggle={() => setSliceLongImage(!sliceLongImage)}
+          />
         </div>
       </div>
       <div className={styles.card}>

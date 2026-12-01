@@ -78,11 +78,12 @@ import {
 import {
   setBackgroundKeepAlive,
   setBackgroundNotify,
+  setCustomPdfMode,
   setNotificationPermissionAsked,
   setShowUsageInChat,
+  setSliceLongImage,
   useElsewherePrefs,
 } from '../../elsewhere/preferences.js'
-import { AttachmentSettings } from '../../elsewhere/attachments/AttachmentSettings.js'
 import { getAsrSummaryLabel, useVoiceConfig } from '../../elsewhere/voice/config.js'
 import { useEdgeVoicesStore } from '../../elsewhere/voice/edgeVoices.js'
 import { stopVoicePreview } from '../../elsewhere/voice/tts.js'
@@ -93,6 +94,7 @@ import {
   VoicePickerView,
   VoiceTtsView,
 } from '../../elsewhere/voice/VoiceSettingsViews.js'
+import { SettingsSwitch } from '../../elsewhere/SettingsSwitch.js'
 import styles from './AndroidSettings.module.css'
 
 const appVersion = document.querySelector<HTMLMetaElement>(
@@ -146,7 +148,7 @@ type Page =
   | 'voicePicker'
   | 'voiceAsr'
   | 'agreements'
-type Popup = 'locale' | 'theme' | 'webFetch' | 'logout' | 'delete' | 'import'
+type Popup = 'locale' | 'theme' | 'webFetch' | 'pdfMode' | 'logout' | 'delete' | 'import'
 
 const parentPage: Record<Page, Page | null> = {
   root: null,
@@ -411,28 +413,6 @@ const Row = ({
   )
 }
 
-const Switch = ({
-  label,
-  checked,
-  toggle,
-}: {
-  label: string
-  checked: boolean
-  toggle?: () => void
-}) => (
-  <button
-    type="button"
-    className={styles.switch}
-    role="switch"
-    aria-label={label}
-    aria-checked={checked}
-    disabled={!toggle}
-    onClick={toggle}
-  >
-    <span />
-  </button>
-)
-
 const Choice = <T extends string>({
   title,
   icon,
@@ -544,6 +524,8 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
   const sessions = useChatStore((state) => state.sessions.length)
   const editor = useApiKeyEditor()
   const showUsageInChat = useElsewherePrefs((state) => state.showUsageInChat)
+  const sliceLongImage = useElsewherePrefs((state) => state.sliceLongImage)
+  const customPdfMode = useElsewherePrefs((state) => state.customPdfMode)
   const backgroundKeepAlive = useElsewherePrefs((state) => state.backgroundKeepAlive)
   const backgroundNotify = useElsewherePrefs((state) => state.backgroundNotify)
   const notificationPermissionAsked = useElsewherePrefs(
@@ -652,6 +634,10 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
   const appearance = tr('外观', 'Appearance')
   const autoFold = tr('思考内容自动折叠', 'Collapse thinking automatically')
   const showUsageLabel = tr('对话内显示轻量用量', 'Show compact usage in chat')
+  const sliceLongImageLabel = tr('长图自动切分', 'Slice long images')
+  const pdfModeLabel = tr('第三方接口 PDF 处理', 'PDF handling for custom APIs')
+  const pdfAutoLabel = tr('自动', 'Auto')
+  const pdfLocalLabel = tr('始终本地提取', 'Always local')
   const follow = tr('跟随系统', 'Follow system')
   const logout = tr('退出登录', 'Sign out')
   const clear = tr('删除所有历史对话', 'Delete all conversations')
@@ -1332,10 +1318,10 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
               <Row
                 label={autoFold}
                 control={
-                  <Switch
+                  <SettingsSwitch
                     label={autoFold}
                     checked={foldThinking}
-                    toggle={() => setFoldThinking(!foldThinking)}
+                    onToggle={() => setFoldThinking(!foldThinking)}
                   />
                 }
               />
@@ -1350,10 +1336,10 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
               <Row
                 label={showUsageLabel}
                 control={
-                  <Switch
+                  <SettingsSwitch
                     label={showUsageLabel}
                     checked={showUsageInChat}
-                    toggle={() => setShowUsageInChat(!showUsageInChat)}
+                    onToggle={() => setShowUsageInChat(!showUsageInChat)}
                   />
                 }
               />
@@ -1364,7 +1350,42 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
                 'Hide the context ring and summary divider in chat.'
               )}
             </p>
-            <AttachmentSettings cards />
+            <Group>
+              <Row
+                label={sliceLongImageLabel}
+                control={
+                  <SettingsSwitch
+                    label={sliceLongImageLabel}
+                    checked={sliceLongImage}
+                    onToggle={() => setSliceLongImage(!sliceLongImage)}
+                  />
+                }
+              />
+            </Group>
+            <p className={styles.caption}>
+              {tr(
+                '第三方接口发送超长截图时自动切片，避免文字模糊',
+                'Slice very long screenshots for custom APIs to keep text sharp.'
+              )}
+            </p>
+            <Group>
+              <Row
+                label={pdfModeLabel}
+                value={customPdfMode === 'auto' ? pdfAutoLabel : pdfLocalLabel}
+                onClick={() => setPopup('pdfMode')}
+              />
+            </Group>
+            <p className={styles.caption}>
+              {customPdfMode === 'auto'
+                ? tr(
+                    '优先按接口支持情况处理，不支持或文件过大时自动在本地提取',
+                    'Use native PDF when supported; extract locally when unsupported or too large.'
+                  )
+                : tr(
+                    '统一在本地提取文本，扫描页自动转为图片发送',
+                    'Always extract text locally and render scanned pages as images.'
+                  )}
+            </p>
           </>
         ) : null}
         {screen === 'background' ? (
@@ -1373,10 +1394,10 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
               <Row
                 label={tr('后台持续生成', 'Background generation')}
                 control={
-                  <Switch
+                  <SettingsSwitch
                     label={tr('后台持续生成', 'Background generation')}
                     checked={backgroundKeepAlive}
-                    toggle={() => setBackgroundKeepAlive(!backgroundKeepAlive)}
+                    onToggle={() => setBackgroundKeepAlive(!backgroundKeepAlive)}
                   />
                 }
               />
@@ -1391,10 +1412,10 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
               <Row
                 label={tr('后台完成时通知', 'Notify when finished in background')}
                 control={
-                  <Switch
+                  <SettingsSwitch
                     label={tr('后台完成时通知', 'Notify when finished in background')}
                     checked={backgroundNotify}
-                    toggle={() => {
+                    onToggle={() => {
                       const next = !backgroundNotify
                       setBackgroundNotify(next)
                       if (!next || android?.areNotificationsEnabled?.() !== false) {
@@ -1524,10 +1545,10 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
           <Row
             label={follow}
             control={
-              <Switch
+              <SettingsSwitch
                 label={follow}
                 checked={fontSize === null}
-                toggle={() => setFontSize(fontSize === null ? systemFontStep : null)}
+                onToggle={() => setFontSize(fontSize === null ? systemFontStep : null)}
               />
             }
           />
@@ -1597,6 +1618,22 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
           confirmLabel={tr('确认', 'Confirm')}
           confirm={(value) => {
             setWebFetchMode(value)
+            setPopup(null)
+          }}
+          dismiss={back}
+        />
+      ) : null}
+      {popup === 'pdfMode' ? (
+        <Choice
+          title={pdfModeLabel}
+          value={customPdfMode}
+          fields={[
+            { id: 'auto', label: pdfAutoLabel },
+            { id: 'local', label: pdfLocalLabel },
+          ]}
+          confirmLabel={tr('确认', 'Confirm')}
+          confirm={(value) => {
+            setCustomPdfMode(value)
             setPopup(null)
           }}
           dismiss={back}

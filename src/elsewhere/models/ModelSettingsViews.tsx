@@ -26,6 +26,7 @@ import {
   normalizeProviderBaseUrl,
   testProviderConnection,
 } from './fetchModels.js'
+import { SettingsSwitch } from '../SettingsSwitch.js'
 import styles from './ModelSettingsViews.module.css'
 
 const FORMAT_OPTIONS = (Object.keys(CHAT_API_FORMATS) as ChatApiFormat[]).map((value) => ({
@@ -433,16 +434,11 @@ export const ModelProviderDetailView = ({
             </button>
           ) : null}
           <span className={styles.pageTitle}>{provider.name}</span>
-          <button
-            type="button"
-            className={styles.switch}
-            role="switch"
-            aria-label={provider.name}
-            aria-checked={provider.enabled}
-            onClick={() => setProviderEnabled(provider.id, !provider.enabled)}
-          >
-            <span />
-          </button>
+          <SettingsSwitch
+            label={provider.name}
+            checked={provider.enabled}
+            onToggle={() => setProviderEnabled(provider.id, !provider.enabled)}
+          />
         </div>
       ) : null}
 
@@ -451,16 +447,11 @@ export const ModelProviderDetailView = ({
           {variant === 'android' ? (
             <div className={styles.switchRow}>
               <span className={styles.rowLabel}>{zh ? '启用此服务' : 'Enable provider'}</span>
-              <button
-                type="button"
-                className={styles.switch}
-                role="switch"
-                aria-label={provider.name}
-                aria-checked={provider.enabled}
-                onClick={() => setProviderEnabled(provider.id, !provider.enabled)}
-              >
-                <span />
-              </button>
+              <SettingsSwitch
+                label={provider.name}
+                checked={provider.enabled}
+                onToggle={() => setProviderEnabled(provider.id, !provider.enabled)}
+              />
             </div>
           ) : null}
 

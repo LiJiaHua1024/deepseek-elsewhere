@@ -1,0 +1,58 @@
+.switch {
+  --switch-width: 44px;
+  --switch-height: 26px;
+  --thumb-inset: 3px;
+  --switch-off: var(--dsw-alias-border-l3);
+  --switch-on: var(--dsw-alias-brand-primary);
+  position: relative;
+  flex-shrink: 0;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--switch-off);
+  cursor: pointer;
+  transition: background-color 160ms;
+
+  span {
+    position: absolute;
+    top: var(--thumb-inset);
+    left: var(--thumb-inset);
+    width: calc(var(--switch-height) - 2 * var(--thumb-inset));
+    height: calc(var(--switch-height) - 2 * var(--thumb-inset));
+    border-radius: 50%;
+    background-color: #fff;
+    transition: transform 160ms;
+  }
+
+  &[aria-checked='true'] {
+    background-color: var(--switch-on);
+
+    span {
+      transform: translateX(calc(var(--switch-width) - var(--switch-height)));
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-primary);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+[data-android] .switch {
+  --switch-width: 52px;
+  --switch-height: 32px;
+  --thumb-inset: 4px;
+  --switch-off: #e5e5e5;
+  --switch-on: #22c55e;
+}
+
+[data-android] [data-ds-dark-theme] .switch {
+  --switch-off: #48484a;
+}

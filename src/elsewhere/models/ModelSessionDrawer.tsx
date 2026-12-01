@@ -36,6 +36,7 @@ import {
   useModelDrawer,
 } from './sessionDrawerState.js'
 import type { ReasoningEffort } from './types.js'
+import { SettingsSwitch } from '../SettingsSwitch.js'
 import styles from './ModelSessionDrawer.module.css'
 
 export const ModelSessionDrawer = () => {
@@ -368,17 +369,12 @@ const ModelSessionDrawerContent = () => {
                           : 'Enable memory in Settings first'}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={currentMemoryEnabled}
-                    aria-label={zh ? '本会话使用记忆' : 'Use memory in this session'}
-                    className={clsx(styles.switch, currentMemoryEnabled && styles.switchOn)}
+                  <SettingsSwitch
+                    checked={currentMemoryEnabled}
+                    label={zh ? '本会话使用记忆' : 'Use memory in this session'}
                     disabled={!memoryGlobalEnabled}
-                    onClick={() => handleMemoryChange(!currentMemoryEnabled)}
-                  >
-                    <span />
-                  </button>
+                    onToggle={() => handleMemoryChange(!currentMemoryEnabled)}
+                  />
                 </div>
               </div>
             </div>

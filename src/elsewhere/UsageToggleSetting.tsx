@@ -1,5 +1,6 @@
 import { setShowUsageInChat, useElsewherePrefs } from './preferences.js'
 import { useIsZh } from './text.js'
+import { SettingsSwitch } from './SettingsSwitch.js'
 import styles from './UsageToggleSetting.module.css'
 
 /** Web/桌面端通用设置页里的「对话内显示轻量用量」开关项。 */
@@ -17,16 +18,11 @@ export const UsageToggleSetting = () => {
         <div className={styles.label}>{label}</div>
         <div className={styles.description}>{description}</div>
       </div>
-      <button
-        type="button"
-        className={styles.switch}
-        role="switch"
-        aria-label={label}
-        aria-checked={checked}
-        onClick={() => setShowUsageInChat(!checked)}
-      >
-        <span />
-      </button>
+      <SettingsSwitch
+        label={label}
+        checked={checked}
+        onToggle={() => setShowUsageInChat(!checked)}
+      />
     </div>
   )
 }

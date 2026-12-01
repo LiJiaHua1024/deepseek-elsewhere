@@ -23,6 +23,7 @@ import {
 } from '../python/runtimeState.js'
 import { useIsZh } from '../text.js'
 import { closeToolsDrawer, useToolsDrawer } from './toolsDrawerState.js'
+import { SettingsSwitch } from '../SettingsSwitch.js'
 import styles from './ToolsDrawer.module.css'
 
 export const ToolsDrawer = () => {
@@ -116,16 +117,11 @@ const ToolsDrawerContent = () => {
                     )
                   ) : null}
                 </div>
-                <button
-                  type="button"
-                  className={styles.switch}
-                  role="switch"
-                  aria-label={zh ? 'Python 执行' : 'Python execution'}
-                  aria-checked={pythonChecked}
-                  onClick={handleTogglePython}
-                >
-                  <span />
-                </button>
+                <SettingsSwitch
+                  label={zh ? 'Python 执行' : 'Python execution'}
+                  checked={pythonChecked}
+                  onToggle={handleTogglePython}
+                />
               </div>
               {android && pyodide.downloading ? (
                 <div className={styles.progressBox}>
@@ -149,16 +145,11 @@ const ToolsDrawerContent = () => {
                 <div className={styles.rowText}>
                   <div className={styles.rowLabel}>{zh ? '历史对话检索' : 'Search history'}</div>
                 </div>
-                <button
-                  type="button"
-                  className={styles.switch}
-                  role="switch"
-                  aria-label={zh ? '历史对话检索' : 'Search history'}
-                  aria-checked={historySearchEnabled}
-                  onClick={() => setHistorySearchEnabled(!historySearchEnabled)}
-                >
-                  <span />
-                </button>
+                <SettingsSwitch
+                  label={zh ? '历史对话检索' : 'Search history'}
+                  checked={historySearchEnabled}
+                  onToggle={() => setHistorySearchEnabled(!historySearchEnabled)}
+                />
               </div>
             </div>
           </div>
@@ -181,16 +172,11 @@ const ToolsDrawerContent = () => {
                             : `${count} ${count === 1 ? 'tool' : 'tools'}`}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        className={styles.switch}
-                        role="switch"
-                        aria-label={server.name}
-                        aria-checked={server.enabled}
-                        onClick={() => setMcpServerEnabled(server.id, !server.enabled)}
-                      >
-                        <span />
-                      </button>
+                      <SettingsSwitch
+                        label={server.name}
+                        checked={server.enabled}
+                        onToggle={() => setMcpServerEnabled(server.id, !server.enabled)}
+                      />
                     </div>
                   </div>
                 )

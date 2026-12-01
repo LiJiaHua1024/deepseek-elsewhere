@@ -82,41 +82,6 @@
   color: var(--memory-text-3);
 }
 
-.switch {
-  flex-shrink: 0;
-  width: 38px;
-  height: 22px;
-  padding: 2px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--memory-line);
-  cursor: pointer;
-  transition: background-color 160ms;
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-
-  span {
-    display: block;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
-    transition: transform 160ms;
-  }
-}
-
-.switchOn {
-  background: var(--memory-brand);
-
-  span {
-    transform: translateX(16px);
-  }
-}
-
 .actionCard {
   overflow: hidden;
 }

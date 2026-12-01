@@ -216,37 +216,6 @@ a.row:active,
   line-height: 12px;
 }
 
-.switch {
-  position: relative;
-  flex: 0 0 52px;
-  width: 52px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 20px;
-  background: #e5e5e5;
-  transition: background-color 160ms;
-
-  span {
-    position: absolute;
-    top: 4px;
-    left: 4px;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: white;
-    transition: transform 160ms;
-  }
-
-  &[aria-checked='true'] {
-    background: #22c55e;
-
-    span {
-      transform: translateX(20px);
-    }
-  }
-}
-
 .caption {
   margin: 8px 16px 27px;
   color: var(--settings-muted);

@@ -27,6 +27,7 @@ import {
   useMemoryStore,
 } from './store.js'
 import type { MemoryDreamProposal, MemoryNote } from './types.js'
+import { SettingsSwitch } from '../SettingsSwitch.js'
 import styles from './MemorySettingsViews.module.css'
 
 type Variant = 'web' | 'android'
@@ -61,30 +62,6 @@ const downloadBlob = (name: string, blob: Blob) => {
   anchor.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
-
-const MemorySwitch = ({
-  checked,
-  onChange,
-  disabled = false,
-  label,
-}: {
-  checked: boolean
-  onChange: (checked: boolean) => void
-  disabled?: boolean
-  label: string
-}) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    aria-label={label}
-    disabled={disabled}
-    className={clsx(styles.switch, checked && styles.switchOn)}
-    onClick={() => onChange(!checked)}
-  >
-    <span />
-  </button>
-)
 
 const StatusText = ({ status }: { status: Status }) => {
   if (status.kind === 'idle') {
@@ -171,10 +148,10 @@ export const MemoryHomeView = ({
               : 'AI can read and update these notes when needed; off by default.'}
           </div>
         </div>
-        <MemorySwitch
+        <SettingsSwitch
           checked={enabled}
           label={zh ? '启用记忆' : 'Enable memory'}
-          onChange={(checked) => updateMemoryConfig({ enabled: checked })}
+          onToggle={() => updateMemoryConfig({ enabled: !enabled })}
         />
       </div>
 
