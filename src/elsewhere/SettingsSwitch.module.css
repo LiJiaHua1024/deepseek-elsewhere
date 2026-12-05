@@ -45,6 +45,17 @@
   }
 }
 
+[dir='rtl'] .switch {
+  span {
+    right: var(--thumb-inset);
+    left: auto;
+  }
+
+  &[aria-checked='true'] span {
+    transform: translateX(calc(var(--switch-height) - var(--switch-width)));
+  }
+}
+
 [data-android] .switch {
   --switch-width: 52px;
   --switch-height: 32px;

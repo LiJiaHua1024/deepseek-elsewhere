@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef } from 'react'
 import { android } from './android.js'
 import { useAndroidBackInterception } from './useAndroidBackInterception.js'
 import { useTranslate } from '../i18n/index.js'
+import { getLocaleDirection } from '../i18n/locale.js'
 import { useSettings } from '../services/settings.js'
 import {
   isAndroidWide,
@@ -20,6 +21,7 @@ import {
 } from '../services/chat/store.js'
 import { SearchPanel } from '../components/search/SearchPanel.js'
 import { closeSearchPanel, useSearchPanel } from '../components/search/searchPanelState.js'
+import { useChatShare } from '../components/messages/chatShareState.js'
 import { SessionView } from '../components/session/SessionView.js'
 import { MobileHeader } from '../components/session/MobileHeader.js'
 import { Welcome } from '../components/session/Welcome.js'
@@ -163,6 +165,7 @@ export const App = () => {
   const prevDrawerOpenRef = useRef(drawerOpen)
   const sideAnimationsRef = useRef(new Map<HTMLElement, Animation>())
   const locale = useSettings((state) => state.locale)
+  const direction = getLocaleDirection(locale)
   const fontSize = useSettings((state) => state.fontSize)
   // 移动端侧边栏以独立抽屉管理开合状态
   const siderCollapsed = useSettings((state) => state.siderCollapsed) && !isMobile
@@ -172,16 +175,18 @@ export const App = () => {
   const frameRef = useMobileViewport(isMobile && !android && !needsApiKey)
   const drawerGesture = useAndroidDrawerGesture(
     frameRef,
-    Boolean(android && !androidWide && !needsApiKey)
+    Boolean(android && !androidWide && !needsApiKey),
+    direction
   )
   const activeId = useChatStore((state) => state.activeId)
 
   useAndroidBackInterception(modalDrawerOpen || (drawerOpen && searchOpen))
   usePreventPageScroll(isMobile && !android)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.lang = locale
-  }, [locale])
+    document.documentElement.dir = direction
+  }, [locale, direction])
 
   useEffect(() => {
     if (android) {
@@ -247,7 +252,7 @@ export const App = () => {
     const starts = targets.map((element) => {
       const currentX = animations.has(element) ? readTranslateX(element) : 0
       const shift = element.dataset.sideShift === 'edge' ? SIDE_DRAWER_WIDTH : SIDE_DRAWER_WIDTH / 2
-      return currentX + (drawerOpen ? -shift : shift)
+      return currentX + (drawerOpen ? -shift : shift) * (direction === 'rtl' ? -1 : 1)
     })
     targets.forEach((element, index) => {
       animations.get(element)?.cancel()
@@ -267,7 +272,7 @@ export const App = () => {
       animation.onfinish = clear
       animation.oncancel = clear
     })
-  }, [androidWide, drawerOpen])
+  }, [androidWide, drawerOpen, direction])
 
   useEffect(() => {
     const animations = sideAnimationsRef.current
@@ -363,6 +368,11 @@ export const App = () => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       } else if (useSearchPanel.getState().entry) {
         closeSearchPanel()
+      } else if (
+        useChatShare.getState().phase === 'selecting' ||
+        useChatShare.getState().phase === 'generating'
+      ) {
+        window.dispatchEvent(new Event('android-exit-chat-share'))
       } else if (useMobileSider.getState().open && useMobileSider.getState().searchOpen) {
         closeDrawerSearch()
       } else if (!isAndroidWide() && useMobileSider.getState().open) {

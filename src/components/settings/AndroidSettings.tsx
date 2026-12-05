@@ -6,11 +6,14 @@ import {
   useAndroidBackInterception,
 } from '../../app/useAndroidBackInterception.js'
 import { useTranslate, type LinkedMessage, type TranslationKey } from '../../i18n/index.js'
+import { getSystemLocale, localeOptions, type LocalePreference } from '../../i18n/locale.js'
+import { localeLabels } from '../../i18n/localeLabels.js'
 import { CHAT_API_FORMATS, type ChatApiFormat } from '../../services/api/chatConfig.js'
 import {
   BackupError,
   clearHistory,
   exportHistory,
+  formatExportFailure,
   formatExportWarning,
   formatImportResult,
   importHistory,
@@ -25,7 +28,6 @@ import {
   setLocale,
   setThemePreference,
   useSettings,
-  type LocalePreference,
   type ThemePreference,
 } from '../../services/settings.js'
 import {
@@ -425,7 +427,7 @@ const Choice = <T extends string>({
   title: string
   icon?: ReactNode
   value: T
-  fields: ReadonlyArray<{ id: T; label: string }>
+  fields: ReadonlyArray<{ id: T; label: string; lang?: string }>
   confirmLabel?: string
   confirm: (value: T) => void
   dismiss: () => void
@@ -455,7 +457,7 @@ const Choice = <T extends string>({
               aria-checked={next === field.id}
               onClick={() => setNext(field.id)}
             >
-              {field.label}
+              <bdi lang={field.lang}>{field.label}</bdi>
             </button>
           ))}
         </div>
@@ -616,10 +618,10 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
     memoryNote: memoryNotePath ?? tr('新建笔记', 'New note'),
     memoryDream: tr('整理记忆', 'Organize memory'),
     memorySync: tr('同步与备份', 'Sync & backup'),
-    data: tr('数据管理', 'Data management'),
+    data: t('settingDialogAsideDataOptionLabel'),
     export: t('exportAllLabel'),
-    font: tr('字体大小', 'Text size'),
-    personalization: tr('个性化', 'Personalization'),
+    font: t('settingsFontSize'),
+    personalization: t('settingsPersonalization'),
     background: tr('后台与通知', 'Background & notifications'),
     tools: tr('联网搜索与工具', 'Web Search & Tools'),
     mcpList: tr('MCP 服务', 'MCP servers'),
@@ -628,39 +630,42 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
     voiceTts: tr('语音朗读', 'Read aloud'),
     voicePicker: tr('选择音色', 'Select voice'),
     voiceAsr: tr('语音输入', 'Voice input'),
-    agreements: tr('服务协议', 'Service agreement'),
+    agreements: t('settingsAgreements'),
   }
-  const language = tr('语言', 'Language')
-  const appearance = tr('外观', 'Appearance')
-  const autoFold = tr('思考内容自动折叠', 'Collapse thinking automatically')
+  const language = t('settingsLocalePreference')
+  const appearance = t('settingsAppearance')
+  const autoFold = t('settingsAutoFold')
   const showUsageLabel = tr('对话内显示轻量用量', 'Show compact usage in chat')
   const sliceLongImageLabel = tr('长图自动切分', 'Slice long images')
   const pdfModeLabel = tr('第三方接口 PDF 处理', 'PDF handling for custom APIs')
   const pdfAutoLabel = tr('自动', 'Auto')
   const pdfLocalLabel = tr('始终本地提取', 'Always local')
-  const follow = tr('跟随系统', 'Follow system')
-  const logout = tr('退出登录', 'Sign out')
-  const clear = tr('删除所有历史对话', 'Delete all conversations')
+  const follow = t('settingsFollowSystem')
+  const logout = t('settingsLogout')
+  const clear = t('settingsDeleteAllChats')
   const themes: { id: ThemePreference; label: string }[] = [
-    { id: 'system', label: tr('系统', 'System') },
-    { id: 'light', label: tr('浅色', 'Light') },
-    { id: 'dark', label: tr('深色', 'Dark') },
-  ]
-  const languages: { id: LocalePreference; label: string }[] = [
-    { id: 'system', label: tr('系统', 'System') },
-    { id: 'zh-CN', label: '中文 (简体中文)' },
-    { id: 'en-US', label: 'English' },
+    { id: 'system', label: t('settingsAndroidThemeSystem') },
+    { id: 'light', label: t('avatarMenuSettingsDialogThemeSelectLightOption') },
+    { id: 'dark', label: t('avatarMenuSettingsDialogThemeSelectDarkOption') },
   ]
   const ttsSummary = getTtsSummaryText(locale === 'zh-CN', edgeVoices)
   const asrSummary = getAsrSummaryLabel(voiceConfig, locale === 'zh-CN')
   void ttsVoice
+  const systemLocale = getSystemLocale()
+  const preferredLanguages = new Set([locale, systemLocale])
+  const languageLabel = localeLabels[locale]
+  const languages = [
+    { id: 'system', label: t('settingsLocaleSystem') },
+    ...Array.from(preferredLanguages, (id) => ({ id, label: localeLabels[id], lang: id })),
+    ...localeOptions.filter(({ id }) => !preferredLanguages.has(id)),
+  ] satisfies { id: LocalePreference; label: string; lang?: string }[]
   const systemFontStep = Math.min(
     6,
     Math.max(0, Math.round(((android?.systemFontScale() ?? 1) - 1) / 0.1 + 2))
   )
-  const languageLabel = languages.find((item) => item.id === locale)?.label
   const themeLabel = themes.find((item) => item.id === themePreference)?.label
-  const localizedPoliciesUrl = `${policiesUrl}/${locale}`
+  const localizedPoliciesUrl = `${policiesUrl}/${locale === 'zh-CN' ? 'zh-CN' : 'en-US'}`
+  const [dataCaptionBefore, dataCaptionAfter] = t('settingsDataCaption').split('{policy}')
 
   const openPage = (next: Page) => {
     if (exiting.current) {
@@ -790,11 +795,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
     try {
       await action()
     } catch (error) {
-      showToast({
-        key: 'historyExportFailed',
-        params: { message: error instanceof Error ? error.message : String(error) },
-        type: 'error',
-      })
+      showToast({ ...formatExportFailure(error), type: 'error' })
     } finally {
       setBusy(false)
     }
@@ -845,7 +846,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
         <button
           type="button"
           className={styles.back}
-          aria-label={tr('返回', 'Back')}
+          aria-label={t('androidSearchBack')}
           onClick={back}
         >
           <IconChevronRightOutline14 />
@@ -922,7 +923,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
       <div className={styles.scroll}>
         {screen === 'root' ? (
           <>
-            <Group label={tr('账户', 'Account')}>
+            <Group label={t('settingsAccount')}>
               <Row
                 label={labels.account}
                 icon={<ProfileIcon />}
@@ -934,7 +935,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
                 onClick={() => openPage('data')}
               />
             </Group>
-            <Group label={tr('应用', 'App')}>
+            <Group label={t('settingsApp')}>
               <Row
                 label={labels.models}
                 value={activeModelLabel}
@@ -984,7 +985,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
                 />
               ) : null}
             </Group>
-            <Group label={tr('语音', 'Voice')}>
+            <Group label={t('settingsVoice')}>
               <Row
                 label={tr('语音朗读', 'Read aloud')}
                 value={ttsSummary}
@@ -998,8 +999,8 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
                 onClick={() => openPage('voiceAsr')}
               />
             </Group>
-            <Group label={tr('关于', 'About')}>
-              <Row label={tr('版本信息', 'Version')} value={appVersion} icon={<Info />} />
+            <Group label={t('settingsAbout')}>
+              <Row label={t('settingsVersion')} value={appVersion} icon={<Info />} />
               {android?.checkForUpdate ? (
                 <Row
                   label={t('checkForUpdate')}
@@ -1043,7 +1044,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
             </Group>
             <Group spaced>
               <Row
-                label={tr('帮助与反馈', 'Help & Feedback')}
+                label={t('settingsHelp')}
                 icon={<Info glyph="?" />}
                 onClick={() => openAndroidPage(faqUrl, { showBrowserAction: false })}
               />
@@ -1066,9 +1067,9 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
             <Group>
               <ProfileEditor />
             </Group>
-            <Group label={tr('账户', 'Account')}>
+            <Group label={t('settingsAccount')}>
               <Row
-                label="DeepSeek API Key"
+                label={t(editor.apiKey ? 'apiKeyEdit' : 'apiKeyPlaceholder')}
                 icon={<ProfileIcon />}
                 value={editor.apiKey ? '••••••••' : undefined}
                 onClick={() => editor.setEditing(true)}
@@ -1086,13 +1087,10 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
                 onClick={() => openPage('models')}
               />
               <Row
-                label={tr('开放平台', 'Open platform')}
+                label={t('settingsOpenPlatform')}
                 href="https://platform.deepseek.com/api_keys"
               />
-              <Row
-                label={tr('开放平台帮助', 'API help')}
-                href="https://api-docs.deepseek.com/zh-cn/"
-              />
+              <Row label={t('settingsApiHelp')} href="https://api-docs.deepseek.com/zh-cn/" />
             </Group>
             <p className={styles.legal}>{t('appName')}</p>
           </>
@@ -1191,14 +1189,11 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
         {screen === 'data' ? (
           <>
             <p className={styles.caption}>
-              {tr(
-                '历史对话保存在此设备。API 数据处理适用 ',
-                'Chat history is stored on this device. API usage is subject to the '
-              )}
+              {dataCaptionBefore}
               <a href={`${chinesePoliciesUrl}/deepseek-open-platform-privacy-policy.html`}>
-                {tr('DeepSeek 开放平台隐私政策', 'DeepSeek Open Platform Privacy Policy')}
+                {t('settingsApiPrivacy')}
               </a>
-              {tr('。', '.')}
+              {dataCaptionAfter}
             </p>
             <Group>
               <Row
@@ -1256,7 +1251,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
           <>
             <Group>
               <Row
-                label={tr('保存到设备', 'Save to device')}
+                label={t('settingsSaveToDevice')}
                 arrow={false}
                 disabled={busy || !sessions}
                 onClick={() =>
@@ -1300,16 +1295,9 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
               fontSize: `${16 * (fontSize === null ? (android?.systemFontScale() ?? 1) : 1 + (fontSize - 2) * 0.1)}px`,
             }}
           >
-            <span>{tr('预览文字大小', 'Preview text size')}</span>
-            <p>
-              {tr('你可以拖动滑块来调整字体大小。', 'Drag the slider to adjust the text size.')}
-            </p>
-            <p>
-              {tr(
-                '如果在使用过程中存在问题或建议，可反馈给 DeepSeek 团队。',
-                'You can share questions or suggestions with DeepSeek.'
-              )}
-            </p>
+            <span>{t('settingsFontPreview')}</span>
+            <p>{t('settingsFontPreviewSlider')}</p>
+            <p>{t('settingsFontPreviewFeedback')}</p>
           </div>
         ) : null}
         {screen === 'personalization' ? (
@@ -1326,12 +1314,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
                 }
               />
             </Group>
-            <p className={styles.caption}>
-              {tr(
-                '开启后，思考结束后将自动折叠思考内容',
-                'Collapse thinking once an answer is ready.'
-              )}
-            </p>
+            <p className={styles.caption}>{t('settingsAutoFoldDescription')}</p>
             <Group>
               <Row
                 label={showUsageLabel}
@@ -1512,31 +1495,28 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
         {screen === 'agreements' ? (
           <Group>
             <Row
-              label={tr('用户协议', 'Terms of Use')}
+              label={t('settingsTerms')}
               onClick={() => openAndroidPage(`${localizedPoliciesUrl}/deepseek-terms-of-use.html`)}
             />
             <Row
-              label={tr('隐私政策', 'Privacy Policy')}
+              label={t('settingsPrivacy')}
               onClick={() =>
                 openAndroidPage(`${localizedPoliciesUrl}/deepseek-privacy-policy.html`)
               }
             />
             <Row
-              label={tr('第三方信息共享清单', 'SDK Sharing List')}
+              label={t('settingsSdkSharing')}
               onClick={() =>
                 openAndroidPage(`${chinesePoliciesUrl}/third-party-info-sharing-list.html`)
               }
             />
             <Row
-              label={tr('个人信息收集清单', 'Collected Personal Information')}
+              label={t('settingsPersonalInfo')}
               onClick={() =>
                 openAndroidPage(`${chinesePoliciesUrl}/collected-personal-information.html`)
               }
             />
-            <Row
-              label={tr('应用权限', 'App Permissions')}
-              onClick={() => android?.openAppPermissions()}
-            />
+            <Row label={t('settingsPermissions')} onClick={() => android?.openAppPermissions()} />
           </Group>
         ) : null}
       </div>
@@ -1554,7 +1534,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
           />
           <div className={styles.fontLabels}>
             <small>A</small>
-            <span>{tr('标准', 'Standard')}</span>
+            <span>{t('settingsFontDefault')}</span>
             <strong>A</strong>
           </div>
           <div className={styles.rangeWrap}>
@@ -1586,7 +1566,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
           icon={<IconGlobeLanguageOutline14 />}
           value={localePreference}
           fields={languages}
-          confirmLabel={tr('确认', 'Confirm')}
+          confirmLabel={t('settingsConfirm')}
           confirm={(value) => {
             setLocale(value)
             setPopup(null)
@@ -1599,7 +1579,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
           title={appearance}
           value={themePreference}
           fields={themes}
-          confirmLabel={tr('确认', 'Confirm')}
+          confirmLabel={t('settingsConfirm')}
           confirm={(value) => {
             setThemePreference(value)
             setPopup(null)
@@ -1615,7 +1595,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
             { id: 'auto', label: tr('自动', 'Auto') },
             { id: 'off', label: tr('关闭', 'Off') },
           ]}
-          confirmLabel={tr('确认', 'Confirm')}
+          confirmLabel={t('settingsConfirm')}
           confirm={(value) => {
             setWebFetchMode(value)
             setPopup(null)
@@ -1631,7 +1611,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
             { id: 'auto', label: pdfAutoLabel },
             { id: 'local', label: pdfLocalLabel },
           ]}
-          confirmLabel={tr('确认', 'Confirm')}
+          confirmLabel={t('settingsConfirm')}
           confirm={(value) => {
             setCustomPdfMode(value)
             setPopup(null)
@@ -1647,7 +1627,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
             id,
             label: CHAT_API_FORMATS[id],
           }))}
-          confirmLabel={tr('确认', 'Confirm')}
+          confirmLabel={t('settingsConfirm')}
           confirm={(value) => {
             formatPicker.onConfirm(value)
             setFormatPicker(null)
@@ -1728,9 +1708,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
           <section className={styles.choice} role="dialog" aria-modal="true">
             <header>{popup === 'logout' ? logout : clear}</header>
             <p className={styles.message}>
-              {popup === 'logout'
-                ? tr('确认退出当前 API Key？', 'Sign out of this API Key?')
-                : t('deleteAllSessionsModalDescription')}
+              {popup === 'logout' ? t('settingsLogoutKey') : t('deleteAllSessionsModalDescription')}
             </p>
             <div className={styles.confirmActions}>
               <button className={styles.confirm} disabled={busy} onClick={back}>

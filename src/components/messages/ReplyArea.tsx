@@ -68,17 +68,23 @@ export const ReplyArea = memo(function ReplyArea({
   view,
   streaming,
   hasResponse,
+  staticOpen,
+  initialOpen,
+  onOpenChange,
 }: {
   message: AssistantMessage
   view: ReplyView
   streaming: boolean
   hasResponse: boolean
+  staticOpen?: boolean
+  initialOpen?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   useTranslate()
   const zh = useIsZh()
   const fold = useSettings((state) => state.foldThinking)
   const panelEntry = useSearchPanel((state) => state.entry)
-  const [override, setOverride] = useState<boolean>()
+  const [override, setOverride] = useState<boolean | undefined>(initialOpen)
   const [streamExpanded, setStreamExpanded] = useState(false)
   const [previewOverflow, setPreviewOverflow] = useState(false)
   const [retainPreview, setRetainPreview] = useState(false)
@@ -91,8 +97,10 @@ export const ReplyArea = memo(function ReplyArea({
   const stepsRef = useRef<HTMLDivElement>(null)
   const clipRef = useRef<HTMLDivElement>(null)
   const stopFollowing = useStopFollowing()
+  const isStatic = staticOpen !== undefined
   const hasClientTools = view.steps.some((step) => step.type === 'client_tool')
   const hasRunningClientTool =
+    !isStatic &&
     streaming &&
     view.steps.some(
       (step) =>
@@ -100,21 +108,34 @@ export const ReplyArea = memo(function ReplyArea({
         (step.block.status === 'running' || step.block.status === 'awaiting_confirmation')
     )
   const open =
+    staticOpen ??
     override ??
-    (hasClientTools ? streaming && (!hasResponse || hasRunningClientTool) : !android || !fold || !hasResponse)
-  const titleActive = hasClientTools
-    ? streaming && (!hasResponse || hasRunningClientTool)
-    : streaming && !hasResponse
+    (hasClientTools
+      ? streaming && (!hasResponse || hasRunningClientTool)
+      : !android || !fold || !hasResponse)
+  const titleActive =
+    !isStatic &&
+    (hasClientTools
+      ? streaming && (!hasResponse || hasRunningClientTool)
+      : streaming && !hasResponse)
   // 未记录请求开关时，按是否有思考内容显示标题。
   const thinking = message.thinking ?? view.steps.some((step) => step.type === 'thinking')
-  const previewActive = Boolean(android && thinking && !hasClientTools && titleActive)
+  const previewActive = Boolean(!isStatic && android && thinking && !hasClientTools && titleActive)
   const title = hasClientTools
     ? getClientToolsAreaTitle(view, streaming, Date.now(), hasResponse, zh)
     : thinking
       ? getAreaTitle(view, streaming, Date.now(), hasResponse)
       : null
-  const stickyHeader = Boolean(android && title && open && (!previewActive || streamExpanded))
+  const stickyHeader = Boolean(
+    !isStatic && android && title && open && (!previewActive || streamExpanded)
+  )
   useTicker(titleActive, 1000)
+
+  useEffect(() => {
+    if (override !== undefined) {
+      onOpenChange?.(override)
+    }
+  }, [onOpenChange, override])
 
   useLayoutEffect(() => {
     setInert(clipRef.current, !open)
@@ -312,16 +333,20 @@ export const ReplyArea = memo(function ReplyArea({
         <div
           className={styles.title}
           data-stuck={stuck ? 'true' : undefined}
-          role="button"
-          tabIndex={0}
-          aria-expanded={previewActive ? !previewOverflow || streamExpanded : open}
-          onClick={toggle}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault()
-              toggle()
-            }
-          }}
+          role={isStatic ? undefined : 'button'}
+          tabIndex={isStatic ? undefined : 0}
+          aria-expanded={isStatic ? open : previewActive ? !previewOverflow || streamExpanded : open}
+          onClick={isStatic ? undefined : toggle}
+          onKeyDown={
+            isStatic
+              ? undefined
+              : (event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    toggle()
+                  }
+                }
+          }
         >
           {!android ? (
             <span className={clsx(styles.titleIcon, stopped && styles.stoppedIcon)}>
@@ -357,7 +382,7 @@ export const ReplyArea = memo(function ReplyArea({
         <div
           className={styles.disclosure}
           data-open={open}
-          data-instant={instantCollapse ? 'true' : undefined}
+          data-instant={isStatic || instantCollapse ? 'true' : undefined}
           aria-hidden={!open}
         >
           <div ref={clipRef} className={styles.disclosureClip}>

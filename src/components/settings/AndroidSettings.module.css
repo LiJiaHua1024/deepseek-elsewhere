@@ -89,6 +89,20 @@
   }
 }
 
+[dir='rtl'] .headerAction {
+  right: auto;
+  left: 14px;
+}
+
+[dir='rtl'] .back {
+  right: 14px;
+  left: auto;
+
+  svg {
+    transform: none;
+  }
+}
+
 .scroll {
   flex: 1;
   min-height: 0;
@@ -186,6 +200,12 @@ a.row:active,
   text-align: end;
 }
 
+[dir='rtl'] .arrow {
+  margin-left: 0;
+  margin-right: -5px;
+  transform: scaleX(-1);
+}
+
 .arrow {
   display: flex;
   margin-left: -5px;
@@ -215,7 +235,6 @@ a.row:active,
   font-weight: bold;
   line-height: 12px;
 }
-
 .caption {
   margin: 8px 16px 27px;
   color: var(--settings-muted);

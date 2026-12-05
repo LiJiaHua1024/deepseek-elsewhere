@@ -381,8 +381,8 @@ const sanitizeLegacySession = (id: string, value: unknown): Session | undefined 
 }
 
 const readMirrorSession = (id: string): Session | undefined => {
-  const bytes = readMirror(`sessions/${id}.json`)
   try {
+    const bytes = readMirror(`sessions/${id}.json`)
     const decoder = new TextDecoder('utf-8', { fatal: true })
     const text = bytes.map((part) => decoder.decode(part, { stream: true })).join('')
     const parsed = JSON.parse(text + decoder.decode()) as { id?: unknown } | null
@@ -395,7 +395,12 @@ const readMirrorSession = (id: string): Session | undefined => {
   return undefined
 }
 
-export type MigrationNotice = { recovered: number; missing: number; unverified: number }
+export type MigrationNotice = {
+  recovered: number
+  missing: number
+  unverified: number
+  missingFiles: number
+}
 export type MigrationProgress =
   | { stage: 'reading' }
   | { stage: 'sessions'; done: number; total: number }
@@ -447,7 +452,7 @@ const migrate = async () => {
     }
     throw error
   })
-  const notice: MigrationNotice = { recovered: 0, missing: 0, unverified: 0 }
+  const notice: MigrationNotice = { recovered: 0, missing: 0, unverified: 0, missingFiles: 0 }
   let token: string | undefined
   try {
     const sessionIds = new Set(await legacy?.sessionIds())
@@ -467,7 +472,6 @@ const migrate = async () => {
     token = await request<string>('begin', { migration: true })
     const referenced = new Map<string, string>()
     const writtenIds = new Set<string>()
-    let failedFiles = 0
     let migratedSessions = 0
     let sessionsDone = 0
     let lastProgressAt = 0
@@ -632,7 +636,7 @@ const migrate = async () => {
           }
         }
         reportStorageError('migrate legacy attachment')(error)
-        failedFiles += 1
+        notice.missingFiles += 1
       }
     }
 
@@ -708,12 +712,16 @@ const migrate = async () => {
         }
       }
       if (!file && mirrorFiles.has(id)) {
-        const blob = new Blob(readMirror(`files/${id}.bin`), { type: referenced.get(id) ?? '' })
-        file = { id, blob }
-        fromMirror = true
+        try {
+          const blob = new Blob(readMirror(`files/${id}.bin`), { type: referenced.get(id) ?? '' })
+          file = { id, blob }
+          fromMirror = true
+        } catch (error) {
+          reportStorageError('read legacy attachment from mirror')(error)
+        }
       }
       if (!file) {
-        failedFiles += 1
+        notice.missingFiles += 1
         filesDone += 1
         reportFileProgress()
         continue
@@ -726,7 +734,7 @@ const migrate = async () => {
         await enqueueFile({ id, blob }, true)
       } catch (error) {
         reportStorageError('migrate mirror attachment')(error)
-        failedFiles += 1
+        notice.missingFiles += 1
         filesDone += 1
         reportFileProgress()
       }
@@ -737,7 +745,7 @@ const migrate = async () => {
       emitMigrationProgress({ stage: 'finalizing' })
     }
     // This SQLite transaction publishes both stores and the one-time migration marker.
-    const retainLegacy = notice.missing > 0 || notice.unverified > 0 || failedFiles > 0
+    const retainLegacy = notice.missing > 0 || notice.unverified > 0 || notice.missingFiles > 0
     await request('replace', { token, retainLegacy })
   } catch (error) {
     if (token) {
@@ -753,7 +761,7 @@ const migrate = async () => {
     emitMigrationProgress(null)
     legacy?.close()
   }
-  if (notice.recovered || notice.missing || notice.unverified) {
+  if (Object.values(notice).some(Boolean)) {
     globalThis.dispatchEvent(new CustomEvent('chat-storage-migrated', { detail: notice }))
   }
 }

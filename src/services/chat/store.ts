@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import type { TranslationMessage } from '../../i18n/index.js'
-import { DEFAULT_CHAT_MODEL } from '../api/chatConfig.js'
+import { DEFAULT_CHAT_MODEL, supportsDeepSeekExtensions } from '../api/chatConfig.js'
 import { ApiError, streamChatMessage } from '../api/client.js'
 import type { CreateMessageRequest, MessageParam } from '../api/types.js'
 import {
@@ -425,11 +425,12 @@ if (typeof window !== 'undefined') {
     set({ storageAlert: { key: 'storageResetDuringUse' } })
   })
   window.addEventListener('chat-storage-migrated', (event) => {
-    const { recovered, missing, unverified } = (event as CustomEvent<MigrationNotice>).detail
+    const { recovered, missing, unverified, missingFiles } = (event as CustomEvent<MigrationNotice>)
+      .detail
     set({
       storageAlert:
-        missing || unverified
-          ? { key: 'storageMigrationIncomplete', params: { missing, unverified } }
+        missing || unverified || missingFiles
+          ? { key: 'storageMigrationIncomplete', params: { missing, unverified, missingFiles } }
           : { key: 'storageMigrationRecovered', params: { count: recovered } },
     })
   })
@@ -666,19 +667,11 @@ export const mergeHistory = async (
 
     const result = await staging.commitMerge({ localOverrides, clearInBackground })
     const { activeId, sessionCache, sessionLoadErrors, sessionSaveErrors } = get()
-    const refreshedCache = { ...sessionCache }
     const updatedSet = new Set(result.updatedIds)
 
     for (const id of result.updatedIds) {
       unsavedSessions.delete(id)
       pendingFiles.delete(id)
-      if (Object.hasOwn(refreshedCache, id) || id === activeId) {
-        const refreshed = await db.loadSession(id)
-        if (refreshed) {
-          touchSession(id)
-          refreshedCache[id] = refreshed
-        }
-      }
     }
 
     const validIds = new Set(result.summaries.map((item) => item.id))
@@ -689,7 +682,9 @@ export const mergeHistory = async (
       ready: true,
       initError: false,
       sessions: sortSessions(result.summaries),
-      sessionCache: refreshedCache,
+      sessionCache: Object.fromEntries(
+        Object.entries(sessionCache).filter(([id]) => !updatedSet.has(id))
+      ),
       sessionLoadErrors: Object.fromEntries(
         Object.entries(sessionLoadErrors).filter(([id]) => !updatedSet.has(id))
       ),
@@ -697,6 +692,12 @@ export const mergeHistory = async (
         Object.entries(sessionSaveErrors).filter(([id]) => !updatedSet.has(id))
       ),
     })
+    // 提交后先移除旧快照，避免读取失败时下一次写入覆盖已合并的消息。
+    await Promise.all(
+      result.updatedIds
+        .filter((id) => id === activeId || Object.hasOwn(sessionCache, id))
+        .map(ensureSessionLoaded)
+    )
     trimSessionCache()
     return { added: result.added, merged: result.merged, unchanged: result.unchanged }
   } catch (error) {
@@ -1182,10 +1183,11 @@ export const continueReply = (sessionId: string, messageId: string) => {
     return
   }
   const { thinking, search } = useSettings.getState()
+  const model = previous.model ?? (chatConfig.model || DEFAULT_CHAT_MODEL)
   const reply: AssistantMessage = {
     ...previous,
     // 未记录请求配置的回复，续写时使用默认模型和当前开关。
-    model: previous.model ?? (chatConfig.model || DEFAULT_CHAT_MODEL),
+    model,
     thinking: previous.thinking ?? thinking,
     search: previous.search ?? search,
     status: 'pending',
@@ -1584,6 +1586,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   streamFlushes.set(sessionId, flushController)
 
   const signal = controller.signal
+  const requestModel = reply.model ?? DEFAULT_CHAT_MODEL
+  const deepSeekExtensions = !custom && supportsDeepSeekExtensions(requestModel)
+  let extensionsFallback = false
   try {
     await yieldToPaint(signal)
     if (controller.signal.aborted) {
@@ -1591,7 +1596,6 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       return
     }
     const summarize = createContextSummarizer(apiKey, signal, chatConfig)
-    const requestModel = reply.model ?? DEFAULT_CHAT_MODEL
     const initialOutputTokens = custom ? CUSTOM_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS
     const minOutputReserve = custom ? CUSTOM_OUTPUT_TOKENS : MIN_OUTPUT_RESERVE
     const fallbackOutputTokens = custom ? 1_024 : initial.thinking ? 32_768 : 8_192
@@ -1734,7 +1738,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           activePrefix,
           initial.thinking ?? false,
           latestReminder,
-          inlineFiles
+          inlineFiles,
+          deepSeekExtensions
         )
         includeContextSummary(messages, context.summary)
         estimatedInput =
@@ -1774,7 +1779,10 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           },
         })
         const useExternalTools =
-          custom || searchToolsConfig.useExternalOnOfficial || activeExtraTools.length > 0
+          custom ||
+          searchToolsConfig.useExternalOnOfficial ||
+          !deepSeekExtensions ||
+          activeExtraTools.length > 0
         const activeClientTools = useExternalTools
           ? buildActiveClientTools({
               searchEnabled: Boolean(initial.search),
@@ -1804,6 +1812,7 @@ ${memoryPromptBlock}` : baseSystem
         if (memoryPromptBlock) {
           estimatedInput += Math.ceil(memoryPromptBlock.length / 4)
         }
+        const requestTitle = deepSeekExtensions && titleRequests.has(controller)
         const body: CreateMessageRequest = {
           model: requestModel,
           max_tokens: requestMaxOutput,
@@ -1811,19 +1820,27 @@ ${memoryPromptBlock}` : baseSystem
           messages,
           thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
           reasoningEffort: activeSession?.reasoningEffort ?? 'auto',
-          safety_check: SAFETY_CHECK,
           ...(useExternalTools
-            ? activeClientTools.length > 0
+            ? {
+                ...(deepSeekExtensions ? { safety_check: SAFETY_CHECK } : {}),
+                ...(activeClientTools.length > 0
+                  ? {
+                      clientTools: activeClientTools.map(({ name, description, inputSchema }) => ({
+                        name,
+                        description,
+                        inputSchema,
+                      })),
+                    }
+                  : {}),
+                ...(requestTitle ? { title: { enabled: true } } : {}),
+              }
+            : deepSeekExtensions
               ? {
-                  clientTools: activeClientTools.map(({ name, description, inputSchema }) => ({
-                    name,
-                    description,
-                    inputSchema,
-                  })),
+                  safety_check: SAFETY_CHECK,
+                  tools: serverTools(initial.search ?? false),
+                  ...(requestTitle ? { title: { enabled: true } } : {}),
                 }
-              : {}
-            : { tools: serverTools(initial.search ?? false) }),
-          ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
+              : {}),
         }
         if (useExternalTools && activeClientTools.length > 0) {
           reply = { ...reply, prefix: false }
@@ -1839,7 +1856,11 @@ ${memoryPromptBlock}` : baseSystem
             },
             initialReply: reply,
             streamStep: (stepBody, stepSignal) =>
-              streamChatMessage(chatConfig, apiKey, stepBody, stepSignal),
+              streamChatMessage(chatConfig, apiKey, stepBody, stepSignal, {
+                onExtensionsFallback: () => {
+                  extensionsFallback = true
+                },
+              }),
             beforeExecute: async ({ id: callId, tool, input }, helpers) => {
               let memoryPreview
               if (tool.name === 'memory_write') {
@@ -1885,7 +1906,11 @@ ${memoryPromptBlock}` : baseSystem
           reply = settleReply(reply, 'done', Date.now())
           break
         }
-        const events = streamChatMessage(chatConfig, apiKey, body, signal)
+        const events = streamChatMessage(chatConfig, apiKey, body, signal, {
+          onExtensionsFallback: () => {
+            extensionsFallback = true
+          },
+        })
         const blockIndexes = new Map<number, number>()
         for await (const event of events) {
           receivedContent ||= event.type === 'content_block_start'
@@ -2051,11 +2076,15 @@ ${memoryPromptBlock}` : baseSystem
     }
     if (needsClientTitle) {
       const epoch = historyEpoch
+      const titleChatConfig =
+        !custom && (!deepSeekExtensions || extensionsFallback)
+          ? { ...chatConfig, model: DEFAULT_CHAT_MODEL }
+          : chatConfig
       scheduleSessionTitleFallback({
         sessionId,
         question: request.question,
         reply,
-        chatConfig,
+        chatConfig: titleChatConfig,
         apiKey,
         shouldCommit: () =>
           epoch === historyEpoch && !get().importingHistory && !deletingSessions.has(sessionId),

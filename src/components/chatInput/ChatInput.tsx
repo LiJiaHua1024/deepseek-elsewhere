@@ -11,6 +11,7 @@ import {
   IconStopFill16,
   IconThinkOutline14,
 } from '../base/icons.js'
+import { supportsDeepSeekExtensions } from '../../services/api/chatConfig.js'
 import { setSearch, setThinking, useSettings } from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { editMessage, sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
@@ -119,6 +120,7 @@ const Input = ({
   const activeDraft = editing ?? draft
   const { text, attachments } = activeDraft
   const customEndpoint = useSettings((state) => Boolean(state.chatConfig.endpoint))
+  const chatModel = useSettings((state) => state.chatConfig.model)
   const apiKey = useSettings((state) => state.apiKey)
   const uploadKey = customEndpoint ? null : apiKey
   const isEditingTarget = useCallback(
@@ -160,7 +162,10 @@ const Input = ({
   const voiceAsrApiKey = useVoiceConfig((state) => state.secrets.asrApiKey)
   const asrReady = isAsrReady(voiceConfig, apiKey, voiceAsrApiKey)
   const searchToolsConfig = useSearchToolsConfig()
-  const usingExternalSearch = customEndpoint || searchToolsConfig.useExternalOnOfficial
+  const usingExternalSearch =
+    customEndpoint ||
+    searchToolsConfig.useExternalOnOfficial ||
+    !supportsDeepSeekExtensions(chatModel)
   const searchEngineReady = isSearchEngineReady(searchToolsConfig, apiKey)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -234,7 +239,7 @@ const Input = ({
     const observer = new ResizeObserver(updateLabels)
     observer.observe(toggles)
     return () => observer.disconnect()
-  }, [customEndpoint, t])
+  }, [t])
 
   const acceptFiles = (files: File[], recentPhotoId?: string) => {
     if (files.length === 0 || useChatStore.getState().importingHistory || !ensureApiKey()) {
