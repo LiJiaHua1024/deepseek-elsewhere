@@ -44,6 +44,7 @@ type OpenAIToolCallParam = {
   id: string
   type: 'function'
   function: { name: string; arguments: string }
+  extra_content?: Record<string, unknown>
 }
 
 type OpenAIItem =
@@ -59,6 +60,7 @@ type OpenAIItem =
       call_id: string
       name: string
       arguments: string
+      extra_content?: Record<string, unknown>
     }
   | {
       type: 'function_call_output'
@@ -110,6 +112,7 @@ export const openAIRequest = (
               tool_calls: toolUseBlocks.map((block) => ({
                 id: block.id,
                 type: 'function',
+                ...(block.extraContent ? { extra_content: block.extraContent } : {}),
                 function: {
                   name: block.name,
                   arguments: JSON.stringify(block.input ?? {}),
@@ -125,6 +128,7 @@ export const openAIRequest = (
             call_id: block.id,
             name: block.name,
             arguments: JSON.stringify(block.input ?? {}),
+            ...(block.extraContent ? { extra_content: block.extraContent } : {}),
           })),
         ]
       }
@@ -252,6 +256,7 @@ export type OpenAIToolCallDelta = {
   name?: string
   argumentsDelta?: string
   finalArguments?: string
+  extraContent?: Record<string, unknown>
   done?: boolean
 }
 
@@ -314,12 +319,15 @@ const readChatChunk = (payload: Record<string, unknown>): OpenAIFrame => {
       const id = asString(tc.id)
       const name = asString(fn.name)
       const argumentsDelta = asString(fn.arguments)
-      if (id || name || argumentsDelta !== undefined) {
+      const extraContent = record(tc.extra_content)
+      const hasExtraContent = Object.keys(extraContent).length > 0
+      if (id || name || argumentsDelta !== undefined || hasExtraContent) {
         toolCalls.push({
           key: `chat:${idx}`,
           id,
           name,
           argumentsDelta,
+          ...(hasExtraContent ? { extraContent } : {}),
         })
       }
     }
@@ -356,6 +364,7 @@ const readResponseEvent = (payload: Record<string, unknown>): OpenAIFrame => {
       const id = asString(item.call_id) ?? asString(item.id) ?? key
       const name = asString(item.name)
       const initialArgs = asString(item.arguments)
+      const extraContent = record(item.extra_content)
       return {
         toolCalls: [
           {
@@ -363,6 +372,7 @@ const readResponseEvent = (payload: Record<string, unknown>): OpenAIFrame => {
             id,
             name,
             ...(initialArgs ? { argumentsDelta: initialArgs } : {}),
+            ...(Object.keys(extraContent).length > 0 ? { extraContent } : {}),
           },
         ],
       }
@@ -389,6 +399,7 @@ const readResponseEvent = (payload: Record<string, unknown>): OpenAIFrame => {
       const id = asString(item.call_id) ?? asString(item.id) ?? key
       const name = asString(item.name)
       const finalArguments = asString(item.arguments)
+      const extraContent = record(item.extra_content)
       return {
         toolCalls: [
           {
@@ -396,6 +407,7 @@ const readResponseEvent = (payload: Record<string, unknown>): OpenAIFrame => {
             id,
             name,
             ...(finalArguments !== undefined ? { finalArguments } : {}),
+            ...(Object.keys(extraContent).length > 0 ? { extraContent } : {}),
             done: true,
           },
         ],
@@ -439,6 +451,7 @@ export const readOpenAIFrame = (format: OpenAIFormat, payload: unknown): OpenAIF
 type ToolCallState = {
   id: string
   name: string
+  extraContent?: Record<string, unknown>
   pendingArgs: string
   receivedDelta: boolean
   started: boolean
@@ -478,6 +491,7 @@ export const createOpenAIStreamAdapter = () => {
         id: entry.id || `call_${entry.blockIndex}`,
         name: entry.name,
         input: {},
+        ...(entry.extraContent ? { extraContent: entry.extraContent } : {}),
       },
     })
     if (entry.pendingArgs) {
@@ -543,6 +557,9 @@ export const createOpenAIStreamAdapter = () => {
         }
         if (tc.name && !entry.name) {
           entry.name = tc.name
+        }
+        if (tc.extraContent) {
+          entry.extraContent = tc.extraContent
         }
         ensureToolStarted(entry, events)
         if (tc.argumentsDelta) {

@@ -48,7 +48,14 @@ export type ClientToolLoopResult = {
 type CollectedBlock =
   | { kind: 'thinking'; thinking: string; signature: string }
   | { kind: 'text'; text: string }
-  | { kind: 'tool_use'; id: string; name: string; initialInput: unknown; jsonBuffer: string }
+  | {
+      kind: 'tool_use'
+      id: string
+      name: string
+      initialInput: unknown
+      jsonBuffer: string
+      extraContent?: Record<string, unknown>
+    }
 
 type ParsedToolCall = {
   id: string
@@ -130,6 +137,7 @@ const buildAssistantStepMessage = (
         id: block.id,
         name: block.name,
         input: parsed?.input ?? {},
+        ...(block.extraContent ? { extraContent: block.extraContent } : {}),
       }
       content.push(toolParam)
     }
@@ -215,6 +223,7 @@ export const runClientToolLoop = async ({
             name: block.name,
             initialInput: block.input,
             jsonBuffer: '',
+            ...(block.extraContent ? { extraContent: block.extraContent } : {}),
           })
         }
       } else if (event.type === 'content_block_delta') {
