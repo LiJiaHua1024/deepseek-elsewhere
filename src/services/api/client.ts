@@ -378,6 +378,19 @@ export const isUnsupportedThinkingParamError = (error: unknown): boolean => {
   )
 }
 
+export const isUnsupportedMaxTokensError = (error: unknown): boolean => {
+  if (!(error instanceof ApiError) || error.status !== 400) {
+    return false
+  }
+  const message = error.message
+  return (
+    /max_(?:completion_)?tokens/i.test(message) &&
+    /(?:unsupported|unknown|unrecognized|invalid|not\s+(?:allowed|supported|permitted|available)|extra|unexpected|param|field|argument)/i.test(
+      message
+    )
+  )
+}
+
 export const customMessagesRequest = ({
   model,
   system,
@@ -556,11 +569,12 @@ async function* streamCompatibleMessage(
   onExtensionsFallback?: () => void
 ): AsyncGenerator<MessageStreamEvent> {
   const { endpoint, format, apiKey } = config
+  let maxTokensField: 'max_tokens' | 'max_completion_tokens' = 'max_tokens'
   const serialize = (requestBody: CreateMessageRequest) =>
     JSON.stringify(
       format === 'messages'
         ? customMessagesRequest(requestBody)
-        : openAIRequest(format, requestBody, deepSeek)
+        : openAIRequest(format, requestBody, deepSeek, { maxTokensField })
     )
   signal.throwIfAborted()
   let activeNative: ReturnType<typeof openAndroidChat> | undefined
@@ -609,18 +623,37 @@ async function* streamCompatibleMessage(
   }
 
   try {
+    let requestBody = body
+    let maxTokensFallback = false
+    let thinkingFallback = false
     let response: Response
-    try {
-      response = await openAttempt(body)
-    } catch (error) {
-      if (
-        !deepSeek &&
-        body.thinking.type === 'enabled' &&
-        !signal.aborted &&
-        isUnsupportedThinkingParamError(error)
-      ) {
-        response = await openAttempt({ ...body, thinking: { type: 'disabled' } })
-      } else {
+    for (;;) {
+      try {
+        response = await openAttempt(requestBody)
+        break
+      } catch (error) {
+        if (
+          !deepSeek &&
+          format === 'chat' &&
+          !maxTokensFallback &&
+          !signal.aborted &&
+          isUnsupportedMaxTokensError(error)
+        ) {
+          maxTokensFallback = true
+          maxTokensField = 'max_completion_tokens'
+          continue
+        }
+        if (
+          !deepSeek &&
+          !thinkingFallback &&
+          requestBody.thinking.type === 'enabled' &&
+          !signal.aborted &&
+          isUnsupportedThinkingParamError(error)
+        ) {
+          thinkingFallback = true
+          requestBody = { ...requestBody, thinking: { type: 'disabled' } }
+          continue
+        }
         throw error
       }
     }

@@ -71,7 +71,8 @@ type OpenAIItem =
 export const openAIRequest = (
   format: OpenAIFormat,
   body: CreateMessageRequest,
-  deepSeek: boolean
+  deepSeek: boolean,
+  options: { maxTokensField?: 'max_tokens' | 'max_completion_tokens' } = {}
 ) => {
   let pendingReminder: string | undefined
   const messages = body.messages.flatMap<OpenAIItem>(({ role, content }) => {
@@ -214,8 +215,7 @@ export const openAIRequest = (
     body.reasoningEffort && body.reasoningEffort !== 'auto' ? body.reasoningEffort : 'medium'
   const deepSeekResponsesEffort =
     body.reasoningEffort && body.reasoningEffort !== 'auto' ? body.reasoningEffort : 'high'
-  // DeepSeek/Magpie 等兼容端点仍使用 max_tokens；OpenAI 新模型使用 max_completion_tokens。
-  const customUsesMaxTokens = /deepseek|dsv4|magpie/i.test(body.model)
+  const maxTokensField = options.maxTokensField ?? 'max_completion_tokens'
 
   if (format === 'chat') {
     return {
@@ -224,9 +224,7 @@ export const openAIRequest = (
       ...(deepSeek
         ? { max_tokens: body.max_tokens, thinking: body.thinking }
         : {
-            ...(customUsesMaxTokens
-              ? { max_tokens: body.max_tokens }
-              : { max_completion_tokens: body.max_tokens }),
+            [maxTokensField]: body.max_tokens,
             ...(thinkingEnabled ? { reasoning_effort: customEffort } : {}),
           }),
     }
