@@ -1,4 +1,5 @@
 import { isTranslationKey, translate } from '../../i18n/index.js'
+import { zt } from '../../elsewhere/text.js'
 import { classifyStatus } from '../api/errors.js'
 import type { AssistantMessage } from './types.js'
 
@@ -55,6 +56,33 @@ export const describeReply = (reply: AssistantMessage): Notice | null => {
   }
   if (template) {
     return { text: template, presentation: 'response' }
+  }
+  const hasText = reply.blocks.some(
+    (block) => block.type === 'text' && block.text.trim() && !block.isTemplate
+  )
+  const hasToolActivity = reply.blocks.some(
+    (block) =>
+      block.type === 'client_tool_call' ||
+      block.type === 'server_tool_use' ||
+      block.type === 'web_search_tool_result' ||
+      block.type === 'web_fetch_tool_result'
+  )
+  const hasThinking = reply.blocks.some(
+    (block) => block.type === 'thinking' && block.thinking.trim()
+  )
+  if (reply.status === 'done' && hasThinking && !hasText && !hasToolActivity) {
+    return {
+      text:
+        reply.stopReason === 'max_tokens'
+          ? zt(
+              '模型在思考階段用盡輸出上限，沒有產生正文。請提高輸出上限或降低思考強度。',
+              'The model used the entire output limit while thinking and produced no answer. Increase the output limit or lower the reasoning effort.'
+            )
+          : zt(
+              '模型只返回了思考內容，沒有產生正文。',
+              'The model returned reasoning only and produced no answer.'
+            ),
+    }
   }
   return null
 }

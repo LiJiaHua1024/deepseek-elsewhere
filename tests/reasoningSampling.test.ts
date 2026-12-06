@@ -77,6 +77,25 @@ describe('Three-protocol reasoning effort serialization', () => {
     assert.equal('top_p' in disabled, false)
   })
 
+  it('uses max_tokens for DeepSeek and Magpie compatible chat endpoints', () => {
+    for (const model of ['deepseek-v4-pro', 'dsv4pro', 'magpie/dsv4pro']) {
+      const request = openAIRequest('chat', { ...baseBody, model }, false) as Record<
+        string,
+        unknown
+      >
+      assert.equal(request.max_tokens, 4096)
+      assert.equal('max_completion_tokens' in request, false)
+    }
+
+    const openAIRequestPayload = openAIRequest(
+      'chat',
+      { ...baseBody, model: 'gpt-5' },
+      false
+    ) as Record<string, unknown>
+    assert.equal(openAIRequestPayload.max_completion_tokens, 4096)
+    assert.equal('max_tokens' in openAIRequestPayload, false)
+  })
+
   it('serializes OpenAI Responses reasoning object and omits temperature/top_p', () => {
     const enabledAuto = openAIRequest('responses', baseBody, false) as Record<string, unknown>
     assert.deepEqual(enabledAuto.reasoning, { effort: 'medium', summary: 'auto' })

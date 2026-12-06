@@ -6,7 +6,9 @@ export const supportsDeepSeekExtensions = (model: string): boolean => {
   if (!normalized) {
     return true
   }
-  return !/^deepseek-.*-pro(?:$|-)/.test(normalized) && !normalized.startsWith('claude-opus')
+  // 模型供应商常带路由前缀（provider/model）或空格/下划线别名。
+  const name = (normalized.split(/[/:]/).pop() ?? normalized).replace(/[ _]+/g, '-')
+  return !/^deepseek-.*pro(?:$|[-.])/.test(name) && !name.startsWith('claude-opus')
 }
 
 export const CHAT_API_FORMATS = {

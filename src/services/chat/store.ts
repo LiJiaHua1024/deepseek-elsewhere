@@ -134,7 +134,7 @@ const MAX_OUTPUT_TOKENS = 393_216
 /** 长上下文下的最小输出保底（5% 窗口），与 5% 安全缓冲配合对齐 90% 触发线。 */
 const MIN_OUTPUT_RESERVE = 52_428
 const PROMPT_OVERHEAD_TOKENS = 256
-const CUSTOM_OUTPUT_TOKENS = 4_096
+const CUSTOM_OUTPUT_TOKENS = 16_384
 const CUSTOM_CONTEXT_WINDOW = 128 * 1024
 /** 所有生成请求统一携带的助手身份说明 */
 const SYSTEM_PROMPT = '该助手为DeepSeek，由深度求索公司创造。'
@@ -1736,7 +1736,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           initial.thinking ?? false,
           latestReminder,
           inlineFiles,
-          deepSeekExtensions
+          deepSeekExtensions,
+          custom || deepSeekExtensions
         )
         includeContextSummary(messages, context.summary)
         estimatedInput =

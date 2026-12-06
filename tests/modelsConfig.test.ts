@@ -16,8 +16,22 @@ import {
   parseModelsResponse,
 } from '../src/elsewhere/models/fetchModels.js'
 import { BUILTIN_DEEPSEEK_ID, inferModelGroup } from '../src/elsewhere/models/presets.js'
-import { DEFAULT_CHAT_CONFIG } from '../src/services/api/chatConfig.js'
+import {
+  DEFAULT_CHAT_CONFIG,
+  supportsDeepSeekExtensions,
+} from '../src/services/api/chatConfig.js'
 import { useSettings } from '../src/services/settings.js'
+
+describe('DeepSeek extension capability detection', () => {
+  it('detects Pro models with provider prefixes and aliases', () => {
+    assert.equal(supportsDeepSeekExtensions('deepseek-flash'), true)
+    assert.equal(supportsDeepSeekExtensions('deepseek-v4-pro'), false)
+    assert.equal(supportsDeepSeekExtensions('deepseek/deepseek-v4-pro'), false)
+    assert.equal(supportsDeepSeekExtensions('DeepSeek V4 Pro'), false)
+    assert.equal(supportsDeepSeekExtensions('deepseek-v4-pro-0813'), false)
+    assert.equal(supportsDeepSeekExtensions('claude-opus-4-5'), false)
+  })
+})
 
 describe('Multi-provider migration and chatConfig sync', () => {
   it('migrates legacy custom endpoint matching a preset and preserves key, format, and model', () => {

@@ -214,6 +214,8 @@ export const openAIRequest = (
     body.reasoningEffort && body.reasoningEffort !== 'auto' ? body.reasoningEffort : 'medium'
   const deepSeekResponsesEffort =
     body.reasoningEffort && body.reasoningEffort !== 'auto' ? body.reasoningEffort : 'high'
+  // DeepSeek/Magpie 等兼容端点仍使用 max_tokens；OpenAI 新模型使用 max_completion_tokens。
+  const customUsesMaxTokens = /deepseek|dsv4|magpie/i.test(body.model)
 
   if (format === 'chat') {
     return {
@@ -222,7 +224,9 @@ export const openAIRequest = (
       ...(deepSeek
         ? { max_tokens: body.max_tokens, thinking: body.thinking }
         : {
-            max_completion_tokens: body.max_tokens,
+            ...(customUsesMaxTokens
+              ? { max_tokens: body.max_tokens }
+              : { max_completion_tokens: body.max_tokens }),
             ...(thinkingEnabled ? { reasoning_effort: customEffort } : {}),
           }),
     }
@@ -254,6 +258,8 @@ export type OpenAIToolCallDelta = {
   key: string
   id?: string
   name?: string
+  /** 同一轮响应内的 tool call 序号，用于区分复用相同 index 的供应商。 */
+  index?: number
   argumentsDelta?: string
   finalArguments?: string
   extraContent?: Record<string, unknown>
@@ -326,6 +332,7 @@ const readChatChunk = (payload: Record<string, unknown>): OpenAIFrame => {
           key: `chat:${idx}`,
           id,
           name,
+          index: idx,
           argumentsDelta,
           ...(hasExtraContent ? { extraContent } : {}),
         })
@@ -467,6 +474,7 @@ export const createOpenAIStreamAdapter = () => {
   let title: string | undefined
   let sawToolCall = false
   const toolStates = new Map<string, ToolCallState>()
+  const indexKeys = new Map<number, string>()
 
   const closeTextOrThinking = (events: MessageStreamEvent[]) => {
     if (block) {
@@ -539,7 +547,25 @@ export const createOpenAIStreamAdapter = () => {
     if (frame.toolCalls?.length) {
       sawToolCall = true
       for (const tc of frame.toolCalls) {
-        let entry = toolStates.get(tc.key)
+        let key = tc.key
+        if (tc.index !== undefined) {
+          const currentKey = indexKeys.get(tc.index)
+          if (tc.id) {
+            const idKey = `id:${tc.id}`
+            if (currentKey && currentKey !== idKey) {
+              const existing = toolStates.get(currentKey)
+              if (existing && !existing.id) {
+                toolStates.delete(currentKey)
+                toolStates.set(idKey, existing)
+              }
+            }
+            key = idKey
+          } else if (currentKey) {
+            key = currentKey
+          }
+          indexKeys.set(tc.index, key)
+        }
+        let entry = toolStates.get(key)
         if (!entry) {
           entry = {
             id: '',
@@ -550,7 +576,7 @@ export const createOpenAIStreamAdapter = () => {
             stopped: false,
             blockIndex: -1,
           }
-          toolStates.set(tc.key, entry)
+          toolStates.set(key, entry)
         }
         if (tc.id && !entry.id) {
           entry.id = tc.id
