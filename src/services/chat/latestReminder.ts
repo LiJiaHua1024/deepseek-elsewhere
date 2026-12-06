@@ -3,6 +3,27 @@ import type { Locale } from '../settings.js'
 import { localeLabels } from '../../i18n/localeLabels.js'
 import { formatDate } from '../../utils/format.js'
 
+/**
+ * latest_reminder 只接受 DeepSeek 文档列出的语言名，且必须用该语言自身书写。
+ * 应用 locale 里带有地区/书写变体，需要收敛到接口认识的名字。
+ */
+const REMINDER_LANGUAGE: Partial<Record<Locale, string>> = {
+  'zh-CN': '中文',
+  'zh-Hant': '中文繁體',
+  'zh-HK': '中文香港',
+  'fr-CA': 'français',
+  'pt-BR': 'português',
+  'pt-PT': 'português',
+  'es-419': 'español',
+  'es-US': 'español',
+  az: 'Azərbaycanca',
+  kk: 'қазақтілі',
+  nb: 'English',
+}
+
+const reminderLanguage = (locale: Locale): string =>
+  REMINDER_LANGUAGE[locale] ?? localeLabels[locale]
+
 const locationName = (location: UserLocation | null, locale: Locale): string => {
   if (!location) {
     return ''
@@ -25,6 +46,6 @@ export const createLatestReminder = (
     new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(now),
     locationName(location, locale),
     'Web',
-    locale === 'zh-CN' ? '中文' : localeLabels[locale],
+    reminderLanguage(locale),
   ].join(',')
 }
