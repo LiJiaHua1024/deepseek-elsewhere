@@ -19,7 +19,7 @@ import {
   usePyodideRuntime,
 } from '../python/runtimeState.js'
 import type { SearchEngineKeyId } from '../tools/types.js'
-import { useIsZh } from '../text.js'
+import { useIsZh, zt } from '../text.js'
 import {
   getSearchToolsRuntimeConfig,
   normalizeHttpBaseUrl,
@@ -88,7 +88,7 @@ export const SearchToolsSettings = ({
       if (!normalizeHttpBaseUrl(searxngUrl)) {
         setTestStatus({
           kind: 'error',
-          message: zh ? '请填写有效的实例地址' : 'Enter a valid instance URL',
+          message: zt('请填写有效的实例地址', 'Enter a valid instance URL'),
         })
         return
       }
@@ -96,7 +96,7 @@ export const SearchToolsSettings = ({
       if (!apiKeys[engine]?.trim()) {
         setTestStatus({
           kind: 'error',
-          message: zh ? '请先填写 API Key' : 'Enter API Key first',
+          message: zt('请先填写 API Key', 'Enter API Key first'),
         })
         return
       }
@@ -111,7 +111,7 @@ export const SearchToolsSettings = ({
         abortRef.current = null
         setTestStatus({
           kind: 'ok',
-          message: zh ? '连接正常' : 'Connected',
+          message: zt('连接正常', 'Connected'),
         })
       }
     } catch (error) {
@@ -122,7 +122,7 @@ export const SearchToolsSettings = ({
       const detail = error instanceof Error ? error.message : String(error)
       setTestStatus({
         kind: 'error',
-        message: zh ? `连接失败：${detail}` : `Failed: ${detail}`,
+        message: zt(`连接失败：${detail}`, `Failed: ${detail}`),
       })
     }
   }
@@ -130,8 +130,8 @@ export const SearchToolsSettings = ({
   const isKeyedEngine =
     engine === 'bocha' || engine === 'exa' || engine === 'tavily' || engine === 'brave'
   const currentApiKey = isKeyedEngine ? (apiKeys[engine as SearchEngineKeyId] ?? '') : ''
-  const fetchModeLabel = webFetchMode === 'auto' ? (zh ? '自动' : 'Auto') : zh ? '关闭' : 'Off'
-  const officialLabel = zh ? '官方接口也使用此搜索' : 'Use for official API'
+  const fetchModeLabel = webFetchMode === 'auto' ? (zt('自动', 'Auto')) : zt('关闭', 'Off')
+  const officialLabel = zt('官方接口也使用此搜索', 'Use for official API')
 
   const pythonChecked = android
     ? pyodide.installed
@@ -148,14 +148,10 @@ export const SearchToolsSettings = ({
         : undefined
     const backTitle =
       subView.kind === 'mcpAdd'
-        ? zh
-          ? '添加 MCP 服务'
-          : 'Add MCP server'
+        ? zt('添加 MCP 服务', 'Add MCP server')
         : subView.kind === 'mcpDetail'
-          ? (activeServer?.name ?? (zh ? 'MCP 服务' : 'MCP server'))
-          : zh
-            ? 'MCP 服务'
-            : 'MCP servers'
+          ? (activeServer?.name ?? (zt('MCP 服务', 'MCP server')))
+          : zt('MCP 服务', 'MCP servers')
 
     return (
       <div className={styles.container}>
@@ -198,8 +194,8 @@ export const SearchToolsSettings = ({
   return (
     <div className={clsx(styles.container, variant === 'android' && styles.androidContainer)}>
       <div className={styles.card}>
-        <div className={styles.cardTitle}>{zh ? '搜索引擎' : 'Search engine'}</div>
-        <div className={styles.chips} role="radiogroup" aria-label={zh ? '搜索引擎' : 'Search engine'}>
+        <div className={styles.cardTitle}>{zt('搜索引擎', 'Search engine')}</div>
+        <div className={styles.chips} role="radiogroup" aria-label={zt('搜索引擎', 'Search engine')}>
           {SEARCH_ENGINE_OPTIONS.map((option) => {
             const selected = engine === option.id
             const label = !zh && option.enLabel ? option.enLabel : option.label
@@ -230,12 +226,8 @@ export const SearchToolsSettings = ({
               )}
             >
               {officialApiKey?.trim()
-                ? zh
-                  ? '使用当前 DeepSeek API Key'
-                  : 'Using current DeepSeek API Key'
-                : zh
-                  ? '需先填写 DeepSeek API Key'
-                  : 'DeepSeek API Key required'}
+                ? zt('使用当前 DeepSeek API Key', 'Using current DeepSeek API Key')
+                : zt('需先填写 DeepSeek API Key', 'DeepSeek API Key required')}
             </div>
           ) : engine === 'searxng' ? (
             <div className={styles.inputRow}>
@@ -243,7 +235,7 @@ export const SearchToolsSettings = ({
                 type="url"
                 inputMode="url"
                 className={styles.input}
-                aria-label={zh ? '实例地址' : 'Instance URL'}
+                aria-label={zt('实例地址', 'Instance URL')}
                 placeholder="https://..."
                 value={searxngUrl}
                 autoCapitalize="off"
@@ -261,12 +253,8 @@ export const SearchToolsSettings = ({
                 onClick={() => void runTest()}
               >
                 {testStatus.kind === 'testing'
-                  ? zh
-                    ? '测试中'
-                    : 'Testing'
-                  : zh
-                    ? '测试'
-                    : 'Test'}
+                  ? zt('测试中', 'Testing')
+                  : zt('测试', 'Test')}
               </button>
             </div>
           ) : (
@@ -292,12 +280,8 @@ export const SearchToolsSettings = ({
                 onClick={() => void runTest()}
               >
                 {testStatus.kind === 'testing'
-                  ? zh
-                    ? '测试中'
-                    : 'Testing'
-                  : zh
-                    ? '测试'
-                    : 'Test'}
+                  ? zt('测试中', 'Testing')
+                  : zt('测试', 'Test')}
               </button>
             </div>
           )}
@@ -323,7 +307,7 @@ export const SearchToolsSettings = ({
             className={clsx(styles.row, styles.androidRow)}
             onClick={onSelectWebFetchMode}
           >
-            <span className={styles.rowLabel}>{zh ? '网页读取' : 'Web page reading'}</span>
+            <span className={styles.rowLabel}>{zt('网页读取', 'Web page reading')}</span>
             <span className={styles.rowValueGroup}>
               <span>{fetchModeLabel}</span>
               <IconChevronRightOutline14 />
@@ -331,13 +315,13 @@ export const SearchToolsSettings = ({
           </button>
         ) : (
           <div className={styles.row}>
-            <span className={styles.rowLabel}>{zh ? '网页读取' : 'Web page reading'}</span>
+            <span className={styles.rowLabel}>{zt('网页读取', 'Web page reading')}</span>
             <Select
-              ariaLabel={zh ? '网页读取' : 'Web page reading'}
+              ariaLabel={zt('网页读取', 'Web page reading')}
               value={webFetchMode}
               options={[
-                { value: 'auto', label: zh ? '自动' : 'Auto' },
-                { value: 'off', label: zh ? '关闭' : 'Off' },
+                { value: 'auto', label: zt('自动', 'Auto') },
+                { value: 'off', label: zt('关闭', 'Off') },
               ]}
               onChange={setWebFetchMode}
             />
@@ -350,7 +334,7 @@ export const SearchToolsSettings = ({
           <div className={styles.rowText}>
             <div className={styles.rowLabel}>{officialLabel}</div>
             <div className={styles.rowSubtitle}>
-              {zh ? '关闭时使用 DeepSeek 内置搜索' : 'Uses DeepSeek built-in search when off'}
+              {zt('关闭时使用 DeepSeek 内置搜索', 'Uses DeepSeek built-in search when off')}
             </div>
           </div>
           <SettingsSwitch
@@ -362,38 +346,38 @@ export const SearchToolsSettings = ({
       </div>
 
       <div className={clsx(variant === 'android' ? styles.androidFlatCard : styles.card, styles.rowList)}>
-        <div className={styles.cardHeader}>{zh ? '内置工具' : 'Built-in tools'}</div>
+        <div className={styles.cardHeader}>{zt('内置工具', 'Built-in tools')}</div>
         <div>
           <div className={clsx(styles.row, variant === 'android' ? styles.androidRow : styles.webRow)}>
             <div className={styles.rowText}>
-              <div className={styles.rowLabel}>{zh ? 'Python 执行' : 'Python execution'}</div>
+              <div className={styles.rowLabel}>{zt('Python 执行', 'Python execution')}</div>
               {android ? (
                 pyodide.downloading ? (
                   <div className={styles.rowSubtitle}>
-                    {zh ? '正在准备运行环境…' : 'Preparing runtime...'}
+                    {zt('正在准备运行环境…', 'Preparing runtime...')}
                   </div>
                 ) : pyodide.error ? (
                   <div className={clsx(styles.rowSubtitle, styles.testError)}>{pyodide.error}</div>
                 ) : pyodide.installed ? (
                   <div className={styles.rowSubtitle}>
-                    <span>{zh ? '已缓存' : 'Cached'}</span>
+                    <span>{zt('已缓存', 'Cached')}</span>
                     <button
                       type="button"
                       className={styles.inlineAction}
                       onClick={clearPyodideCache}
                     >
-                      {zh ? '清除' : 'Clear'}
+                      {zt('清除', 'Clear')}
                     </button>
                   </div>
                 ) : (
                   <div className={styles.rowSubtitle}>
-                    {zh ? '需下载约 6 MB' : 'Downloads ~6 MB'}
+                    {zt('需下载约 6 MB', 'Downloads ~6 MB')}
                   </div>
                 )
               ) : null}
             </div>
             <SettingsSwitch
-              label={zh ? 'Python 执行' : 'Python execution'}
+              label={zt('Python 执行', 'Python execution')}
               checked={pythonChecked}
               onToggle={() => {
                 if (android && pyodide.downloading && !pyodide.installed) {
@@ -415,7 +399,7 @@ export const SearchToolsSettings = ({
                 className={styles.cancelButton}
                 onClick={cancelPyodideDownload}
               >
-                {zh ? '取消' : 'Cancel'}
+                {zt('取消', 'Cancel')}
               </button>
             </div>
           ) : null}
@@ -424,10 +408,10 @@ export const SearchToolsSettings = ({
         <div className={styles.rowDivider}>
           <div className={clsx(styles.row, variant === 'android' ? styles.androidRow : styles.webRow)}>
             <div className={styles.rowText}>
-              <div className={styles.rowLabel}>{zh ? '历史对话检索' : 'Search history'}</div>
+              <div className={styles.rowLabel}>{zt('历史对话检索', 'Search history')}</div>
             </div>
             <SettingsSwitch
-              label={zh ? '历史对话检索' : 'Search history'}
+              label={zt('历史对话检索', 'Search history')}
               checked={historySearchEnabled}
               onToggle={() => setHistorySearchEnabled(!historySearchEnabled)}
             />
@@ -447,16 +431,12 @@ export const SearchToolsSettings = ({
             }
           }}
         >
-          <span className={styles.rowLabel}>{zh ? 'MCP 服务' : 'MCP servers'}</span>
+          <span className={styles.rowLabel}>{zt('MCP 服务', 'MCP servers')}</span>
           <span className={styles.rowValueGroup}>
             <span>
               {mcpServers.length === 0
-                ? zh
-                  ? '未添加'
-                  : 'None added'
-                : zh
-                  ? `${enabledMcpServersCount} 个已启用`
-                  : `${enabledMcpServersCount} enabled`}
+                ? zt('未添加', 'None added')
+                : zt(`${enabledMcpServersCount} 个已启用`, `${enabledMcpServersCount} enabled`)}
             </span>
             <IconChevronRightOutline14 />
           </span>

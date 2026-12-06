@@ -1,3 +1,4 @@
+import { useIsZh, zt } from '../../elsewhere/text.js'
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -77,7 +78,7 @@ export const AssistantMessage = memo(function AssistantMessage({
 }) {
   const t = useTranslate()
   const customEndpoint = useSettings((state) => Boolean(state.chatConfig.endpoint))
-  const zh = useSettings((state) => state.locale === 'zh-CN')
+  useIsZh()
   const attachmentProgress = useAttachmentProgress((state) => state.sessions[sessionId])
   const format = useSettings((state) => state.chatConfig.format)
   const deepSeekApiKey = useSettings((state) => state.apiKey)
@@ -156,13 +157,13 @@ export const AssistantMessage = memo(function AssistantMessage({
         .map((item) => {
           const count = item.current && item.total ? `（${item.current}/${item.total}）` : ''
           const enCount = item.current && item.total ? ` (${item.current}/${item.total})` : ''
-          if (item.kind === 'slice') {return zh ? `正在切分长图${count}` : `Slicing long image${enCount}`}
+          if (item.kind === 'slice') {return zt(`正在切分长图${count}`, `Slicing long image${enCount}`)}
           if (item.kind === 'pdf_render') {
-            return zh ? `正在渲染扫描页${count}` : `Rendering scanned pages${enCount}`
+            return zt(`正在渲染扫描页${count}`, `Rendering scanned pages${enCount}`)
           }
-          return zh ? '正在提取 PDF 文本' : 'Extracting PDF text'
+          return zt('正在提取 PDF 文本', 'Extracting PDF text')
         })
-        .join(zh ? '，' : ', ')
+        .join(zt('，', ', '))
     : ''
   const hasClientTools = view.steps.some((step) => step.type === 'client_tool')
   const summaryEntry = `${message.id}-summary`

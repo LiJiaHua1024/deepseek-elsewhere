@@ -6,7 +6,7 @@ import {
   isLowBalance,
   useBalanceStore,
 } from './balanceStore.js'
-import { externalLinkProps, useIsZh } from './text.js'
+import { externalLinkProps, useIsZh, zt } from './text.js'
 import styles from './LowBalanceBanner.module.css'
 
 /** 当前会话内手动关闭过低余额提示的集合（新建对话用 'new'）。 */
@@ -18,7 +18,7 @@ export const LowBalanceBanner = memo(function LowBalanceBanner({
 }: {
   sessionId: string | null
 }) {
-  const zh = useIsZh()
+  useIsZh()
   const apiKey = useSettings((state) => state.apiKey)
   const customEndpoint = useSettings((state) => Boolean(state.chatConfig.endpoint))
   const snapshot = useBalanceStore((state) => state.snapshot)
@@ -34,12 +34,8 @@ export const LowBalanceBanner = memo(function LowBalanceBanner({
 
   const compactBalance = formatBalanceCompact(snapshot)
   const message = !snapshot.isAvailable
-    ? zh
-      ? 'DeepSeek 官方账户余额不足，可能无法继续对话'
-      : 'DeepSeek official balance is unavailable; requests may fail'
-    : zh
-      ? `DeepSeek 官方账户余额偏低（${compactBalance}）`
-      : `DeepSeek official balance is low (${compactBalance})`
+    ? zt('DeepSeek 官方账户余额不足，可能无法继续对话', 'DeepSeek official balance is unavailable; requests may fail')
+    : zt(`DeepSeek 官方账户余额偏低（${compactBalance}）`, `DeepSeek official balance is low (${compactBalance})`)
 
   return (
     <div className={styles.banner} role="status">
@@ -48,12 +44,12 @@ export const LowBalanceBanner = memo(function LowBalanceBanner({
       </span>
       <span className={styles.message}>{message}</span>
       <a className={styles.topUp} {...externalLinkProps()}>
-        {zh ? '充值' : 'Top up'}
+        {zt('充值', 'Top up')}
       </a>
       <button
         type="button"
         className={styles.close}
-        aria-label={zh ? '关闭余额提醒' : 'Dismiss balance notice'}
+        aria-label={zt('关闭余额提醒', 'Dismiss balance notice')}
         onClick={() => {
           dismissedSessions.add(scopeKey)
           setDismissTick((tick) => tick + 1)

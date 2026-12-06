@@ -17,6 +17,7 @@ import {
   parseEdgeVoicesJson,
 } from '../src/elsewhere/voice/edgeVoices.js'
 import { cleanTextForSpeech, splitSpeechSegments } from '../src/elsewhere/voice/textClean.js'
+import { useSettings } from '../src/services/settings.js'
 import {
   buildOpenAiTtsRequestBody,
   parseOpenRouterSpeechVoices,
@@ -271,31 +272,38 @@ describe('Edge voice filtering and localization mapping', () => {
   })
 
   it('parses Microsoft voice list JSON cleanly without middle dots', () => {
+    const previousLocale = useSettings.getState().locale
     const raw = JSON.stringify([
       { ShortName: 'ja-JP-NanamiNeural', Locale: 'ja-JP', Gender: 'Female' },
       { ShortName: 'zh-CN-XiaoxiaoNeural', Locale: 'zh-CN', Gender: 'Female' },
       { ShortName: 'zh-CN-liaoning-XiaobeiNeural', Locale: 'zh-CN-liaoning', Gender: 'Female' },
     ])
-    const parsed = parseEdgeVoicesJson(raw, true)
-    assert.equal(parsed[0].id, 'zh-CN-XiaoxiaoNeural')
-    assert.equal(parsed[0].name, '晓晓')
-    assert.equal(parsed[0].meta, '普通话 女声')
-    const liaoning = parsed.find((v) => v.id === 'zh-CN-liaoning-XiaobeiNeural')
-    assert.ok(liaoning)
-    assert.equal(liaoning.name, '晓北')
-    assert.equal(liaoning.meta, '东北话 女声')
-    for (const v of parsed) {
-      assert.equal(v.meta.includes('·'), false)
-    }
+    try {
+      useSettings.setState({ locale: 'zh-CN' })
+      const parsed = parseEdgeVoicesJson(raw, true)
+      assert.equal(parsed[0].id, 'zh-CN-XiaoxiaoNeural')
+      assert.equal(parsed[0].name, '晓晓')
+      assert.equal(parsed[0].meta, '普通话 女声')
+      const liaoning = parsed.find((v) => v.id === 'zh-CN-liaoning-XiaobeiNeural')
+      assert.ok(liaoning)
+      assert.equal(liaoning.name, '晓北')
+      assert.equal(liaoning.meta, '东北话 女声')
+      for (const v of parsed) {
+        assert.equal(v.meta.includes('·'), false)
+      }
 
-    const enLocalized = localizeEdgeVoices(parsed, false)
-    const xiaoxiaoEn = getEdgeVoiceById('zh-CN-XiaoxiaoNeural', enLocalized, false)
-    assert.equal(xiaoxiaoEn.name, 'Xiaoxiao')
-    assert.equal(xiaoxiaoEn.meta, 'Mandarin Female')
-    const nanamiEn = enLocalized.find((v) => v.id === 'ja-JP-NanamiNeural')
-    assert.ok(nanamiEn)
-    assert.equal(nanamiEn.name, 'Nanami')
-    assert.equal(nanamiEn.meta, 'Japanese Female')
+      useSettings.setState({ locale: 'en-US' })
+      const enLocalized = localizeEdgeVoices(parsed, false)
+      const xiaoxiaoEn = getEdgeVoiceById('zh-CN-XiaoxiaoNeural', enLocalized, false)
+      assert.equal(xiaoxiaoEn.name, 'Xiaoxiao')
+      assert.equal(xiaoxiaoEn.meta, 'Mandarin Female')
+      const nanamiEn = enLocalized.find((v) => v.id === 'ja-JP-NanamiNeural')
+      assert.ok(nanamiEn)
+      assert.equal(nanamiEn.name, 'Nanami')
+      assert.equal(nanamiEn.meta, 'Japanese Female')
+    } finally {
+      useSettings.setState({ locale: previousLocale })
+    }
   })
 })
 

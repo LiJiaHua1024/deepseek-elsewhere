@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useState } from 'react'
 import { IconChevronRightOutline14 } from '../../components/base/icons.js'
-import { useIsZh } from '../text.js'
+import { useIsZh, zt } from '../text.js'
 import {
   createPromptPreset,
   deletePromptPreset,
@@ -20,7 +20,7 @@ export const SystemPromptListView = ({
   onCreate: () => void
   onEdit: (presetId: string) => void
 }) => {
-  const zh = useIsZh()
+  useIsZh()
   const presets = useSystemPrompts((state) => state.presets)
   const defaultPresetId = useSystemPrompts((state) => state.defaultPresetId)
 
@@ -28,24 +28,24 @@ export const SystemPromptListView = ({
     <div className={clsx(styles.container, variant === 'android' && styles.androidContainer)}>
       {variant === 'web' ? (
         <div className={styles.topBar}>
-          <span className={styles.pageTitle}>{zh ? '系统指令' : 'System instructions'}</span>
+          <span className={styles.pageTitle}>{zt('系统指令', 'System instructions')}</span>
           <button type="button" className={styles.secondaryButton} onClick={onCreate}>
-            {zh ? '+ 新建' : '+ New'}
+            {zt('+ 新建', '+ New')}
           </button>
         </div>
       ) : null}
 
       <section className={styles.group}>
         {variant === 'android' ? (
-          <div className={styles.sectionLabel}>{zh ? '全局默认指令' : 'Global default instruction'}</div>
+          <div className={styles.sectionLabel}>{zt('全局默认指令', 'Global default instruction')}</div>
         ) : null}
         <div className={styles.card}>
           {variant === 'web' ? (
             <div className={styles.cardTitle}>
-              {zh ? '全局默认指令' : 'Global default instruction'}
+              {zt('全局默认指令', 'Global default instruction')}
             </div>
           ) : null}
-          <div className={styles.chips} role="radiogroup" aria-label={zh ? '全局默认指令' : 'Global default instruction'}>
+          <div className={styles.chips} role="radiogroup" aria-label={zt('全局默认指令', 'Global default instruction')}>
             <button
               type="button"
               role="radio"
@@ -53,7 +53,7 @@ export const SystemPromptListView = ({
               className={clsx(styles.chip, defaultPresetId === null && styles.chipSelected)}
               onClick={() => setDefaultPromptPreset(null)}
             >
-              {zh ? '无' : 'None'}
+              {zt('无', 'None')}
             </button>
             {presets.map((preset) => (
               <button
@@ -72,12 +72,12 @@ export const SystemPromptListView = ({
       </section>
 
       <section className={styles.group}>
-        <div className={styles.sectionLabel}>{zh ? '指令预设' : 'Presets'}</div>
+        <div className={styles.sectionLabel}>{zt('指令预设', 'Presets')}</div>
 
         {presets.length === 0 ? (
           <div className={styles.card}>
             <div className={styles.emptyNotice}>
-              {zh ? '暂无预设，点击右上「+ 新建」创建' : 'No presets yet'}
+              {zt('暂无预设，点击右上「+ 新建」创建', 'No presets yet')}
             </div>
           </div>
         ) : (
@@ -120,7 +120,7 @@ export const SystemPromptEditView = ({
   onSaved: () => void
   onDeleted: () => void
 }) => {
-  const zh = useIsZh()
+  useIsZh()
   const existing = useSystemPrompts((state) =>
     presetId ? state.presets.find((item) => item.id === presetId) : undefined
   )
@@ -137,11 +137,11 @@ export const SystemPromptEditView = ({
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
     if (!name.trim()) {
-      setError(zh ? '请填写预设名称' : 'Enter a preset name')
+      setError(zt('请填写预设名称', 'Enter a preset name'))
       return
     }
     if (!content.trim()) {
-      setError(zh ? '请填写指令内容' : 'Enter instruction content')
+      setError(zt('请填写指令内容', 'Enter instruction content'))
       return
     }
     if (existing) {
@@ -166,22 +166,22 @@ export const SystemPromptEditView = ({
           {onBack ? (
             <button type="button" className={styles.backButton} onClick={onBack}>
               <IconChevronRightOutline14 />
-              {zh ? '返回' : 'Back'}
+              {zt('返回', 'Back')}
             </button>
           ) : null}
           <span className={styles.pageTitle}>
-            {existing ? (zh ? '编辑指令预设' : 'Edit preset') : zh ? '新建指令预设' : 'New preset'}
+            {existing ? (zt('编辑指令预设', 'Edit preset')) : zt('新建指令预设', 'New preset')}
           </span>
         </div>
       ) : null}
 
       <div className={styles.card}>
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>{zh ? '名称' : 'Name'}</span>
+          <span className={styles.fieldLabel}>{zt('名称', 'Name')}</span>
           <input
             className={styles.input}
             value={name}
-            placeholder={zh ? '如 直白克制' : 'Preset name'}
+            placeholder={zt('如 直白克制', 'Preset name')}
             onChange={(event) => {
               setName(event.target.value)
               setError('')
@@ -190,11 +190,11 @@ export const SystemPromptEditView = ({
         </label>
 
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>{zh ? '指令内容' : 'Instruction'}</span>
+          <span className={styles.fieldLabel}>{zt('指令内容', 'Instruction')}</span>
           <textarea
             className={styles.textarea}
             value={content}
-            placeholder={zh ? '输入系统指令内容…' : 'Enter system instruction…'}
+            placeholder={zt('输入系统指令内容…', 'Enter system instruction…')}
             onChange={(event) => {
               setContent(event.target.value)
               setError('')
@@ -211,7 +211,7 @@ export const SystemPromptEditView = ({
         {variant === 'web' ? (
           <div className={styles.actionsRow}>
             <button type="submit" className={styles.primaryButton}>
-              {zh ? '保存' : 'Save'}
+              {zt('保存', 'Save')}
             </button>
           </div>
         ) : null}
@@ -227,7 +227,7 @@ export const SystemPromptEditView = ({
             }
           }}
         >
-          {zh ? '删除此预设' : 'Delete preset'}
+          {zt('删除此预设', 'Delete preset')}
         </button>
       ) : null}
     </form>

@@ -1,3 +1,4 @@
+import { zt } from '../text.js'
 import { create } from 'zustand'
 import { fetchAndroidEdgeVoices } from '../../app/android.js'
 import type { EdgeVoiceItem, SystemVoiceItem, VoiceLangFilter } from './types.js'
@@ -134,47 +135,43 @@ export const classifyLocaleLang = (locale: string): 'zh' | 'en' | 'ja' | 'other'
   return 'other'
 }
 
-export const formatLocaleMeta = (locale: string, gender: string, zh: boolean): string => {
+export const formatLocaleMeta = (locale: string, gender: string): string => {
   const lowerLocale = locale.toLowerCase()
   let regionLabel: string
   if (lowerLocale.startsWith('zh-hk')) {
-    regionLabel = zh ? '粤语' : 'Cantonese'
+    regionLabel = zt('粤语', 'Cantonese')
   } else if (lowerLocale.startsWith('zh-tw')) {
-    regionLabel = zh ? '台湾普通话' : 'Taiwanese Mandarin'
+    regionLabel = zt('台湾普通话', 'Taiwanese Mandarin')
   } else if (lowerLocale.includes('liaoning')) {
-    regionLabel = zh ? '东北话' : 'Liaoning Mandarin'
+    regionLabel = zt('东北话', 'Liaoning Mandarin')
   } else if (lowerLocale.includes('shaanxi')) {
-    regionLabel = zh ? '陕西话' : 'Shaanxi Mandarin'
+    regionLabel = zt('陕西话', 'Shaanxi Mandarin')
   } else if (lowerLocale.startsWith('zh')) {
-    regionLabel = zh ? '普通话' : 'Mandarin'
+    regionLabel = zt('普通话', 'Mandarin')
   } else if (lowerLocale.startsWith('en-gb')) {
-    regionLabel = zh ? '英式英语' : 'British English'
+    regionLabel = zt('英式英语', 'British English')
   } else if (lowerLocale.startsWith('en')) {
-    regionLabel = zh ? '英语' : 'English'
+    regionLabel = zt('英语', 'English')
   } else if (lowerLocale.startsWith('ja')) {
-    regionLabel = zh ? '日语' : 'Japanese'
+    regionLabel = zt('日语', 'Japanese')
   } else if (lowerLocale.startsWith('ko')) {
-    regionLabel = zh ? '韩语' : 'Korean'
+    regionLabel = zt('韩语', 'Korean')
   } else if (lowerLocale.startsWith('fr')) {
-    regionLabel = zh ? '法语' : 'French'
+    regionLabel = zt('法语', 'French')
   } else if (lowerLocale.startsWith('de')) {
-    regionLabel = zh ? '德语' : 'German'
+    regionLabel = zt('德语', 'German')
   } else if (lowerLocale.startsWith('es')) {
-    regionLabel = zh ? '西班牙语' : 'Spanish'
+    regionLabel = zt('西班牙语', 'Spanish')
   } else {
-    regionLabel = locale || (zh ? '未知语种' : 'Unknown')
+    regionLabel = locale || (zt('未知语种', 'Unknown'))
   }
 
   const lowerGender = gender.toLowerCase()
   const genderLabel =
     lowerGender === 'female'
-      ? zh
-        ? '女声'
-        : 'Female'
+      ? zt('女声', 'Female')
       : lowerGender === 'male'
-        ? zh
-          ? '男声'
-          : 'Male'
+        ? zt('男声', 'Male')
         : ''
   return genderLabel ? `${regionLabel} ${genderLabel}` : regionLabel
 }
@@ -207,8 +204,7 @@ export const localizeEdgeVoice = (
   lang: voice.lang ?? classifyLocaleLang(voice.locale || voice.id),
   meta: formatLocaleMeta(
     voice.locale || voice.id.split('-').slice(0, 2).join('-'),
-    voice.gender,
-    zh
+    voice.gender
   ),
   locale: voice.locale,
   gender: voice.gender,
@@ -244,7 +240,7 @@ export const parseEdgeVoicesJson = (rawJson: string, zh = true): EdgeVoiceItem[]
       id,
       name: extractVoiceDisplayName(id, friendly, zh),
       lang: classifyLocaleLang(locale),
-      meta: formatLocaleMeta(locale, gender, zh),
+      meta: formatLocaleMeta(locale, gender),
       locale,
       gender,
     })
@@ -398,12 +394,11 @@ export const filterVoices = <
 }
 
 export const formatSystemVoiceItem = (
-  raw: { id: string; name: string; locale: string; network?: boolean },
-  zh: boolean
+  raw: { id: string; name: string; locale: string; network?: boolean }
 ): SystemVoiceItem => {
   const lang = classifyLocaleLang(raw.locale)
-  const regionMeta = formatLocaleMeta(raw.locale, '', zh)
-  const suffix = raw.network ? (zh ? '在线' : 'Network') : zh ? '本地' : 'Local'
+  const regionMeta = formatLocaleMeta(raw.locale, '')
+  const suffix = raw.network ? (zt('在线', 'Network')) : zt('本地', 'Local')
   return {
     id: raw.id,
     name: raw.name,

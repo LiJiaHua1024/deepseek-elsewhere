@@ -1,11 +1,11 @@
 import clsx from 'clsx'
 import { useState } from 'react'
-import { useIsZh } from '../text.js'
+import { useIsZh, zt } from '../text.js'
 import { resolveToolConfirmation, useToolConfirmations } from './confirmation.js'
 import styles from './ToolConfirmationBar.module.css'
 
 export const ToolConfirmationBar = ({ sessionId }: { sessionId: string | null }) => {
-  const zh = useIsZh()
+  useIsZh()
   const queue = useToolConfirmations((state) => state.queue)
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
@@ -24,17 +24,13 @@ export const ToolConfirmationBar = ({ sessionId }: { sessionId: string | null })
       : item.displayName
 
   return (
-    <div className={styles.bar} role="region" aria-label={zh ? '确认调用工具' : 'Confirm tool call'}>
+    <div className={styles.bar} role="region" aria-label={zt('确认调用工具', 'Confirm tool call')}>
       <div className={styles.header}>
         <div className={styles.titleGroup}>
           <span className={styles.title}>
             {isMemoryWrite
-              ? zh
-                ? '确认写入记忆'
-                : 'Confirm memory write'
-              : zh
-                ? '确认调用工具'
-                : 'Confirm tool call'}
+              ? zt('确认写入记忆', 'Confirm memory write')
+              : zt('确认调用工具', 'Confirm tool call')}
           </span>
           <span className={styles.target}>{targetLabel}</span>
         </div>
@@ -44,7 +40,7 @@ export const ToolConfirmationBar = ({ sessionId }: { sessionId: string | null })
             className={styles.toggleButton}
             onClick={() => setExpandedId(expanded ? null : item.id)}
           >
-            {expanded ? (zh ? '收起参数' : 'Hide args') : zh ? '查看参数' : 'View args'}
+            {expanded ? (zt('收起参数', 'Hide args')) : zt('查看参数', 'View args')}
           </button>
         ) : null}
       </div>
@@ -65,14 +61,14 @@ export const ToolConfirmationBar = ({ sessionId }: { sessionId: string | null })
           className={clsx(styles.button, styles.denyButton)}
           onClick={() => resolveToolConfirmation(item.id, 'deny')}
         >
-          {zh ? '拒绝' : 'Deny'}
+          {zt('拒绝', 'Deny')}
         </button>
         <button
           type="button"
           className={clsx(styles.button, styles.allowOnceButton)}
           onClick={() => resolveToolConfirmation(item.id, 'allow_once')}
         >
-          {isMemoryWrite ? (zh ? '允许写入' : 'Allow write') : zh ? '允许一次' : 'Allow once'}
+          {isMemoryWrite ? (zt('允许写入', 'Allow write')) : zt('允许一次', 'Allow once')}
         </button>
         {!isMemoryWrite ? (
           <button
@@ -80,7 +76,7 @@ export const ToolConfirmationBar = ({ sessionId }: { sessionId: string | null })
             className={clsx(styles.button, styles.allowSessionButton)}
             onClick={() => resolveToolConfirmation(item.id, 'allow_session')}
           >
-            {zh ? '本会话允许' : 'Allow session'}
+            {zt('本会话允许', 'Allow session')}
           </button>
         ) : null}
       </div>

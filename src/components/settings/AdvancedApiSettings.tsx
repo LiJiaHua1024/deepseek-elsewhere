@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { setTitleModel, useElsewherePrefs } from '../../elsewhere/preferences.js'
-import { useIsZh } from '../../elsewhere/text.js'
+import { useIsZh, zt } from '../../elsewhere/text.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import {
   CHAT_API_FORMATS,
@@ -44,7 +44,7 @@ export const AdvancedApiDialog = ({ onClose }: { onClose: () => void }) => {
 
 export const AdvancedApiSettings = ({ onSave }: { onSave: () => void }) => {
   const t = useTranslate()
-  const zh = useIsZh()
+  useIsZh()
   const [saved] = useState(() => useSettings.getState().chatConfig)
   const [savedTitleModel] = useState(() => useElsewherePrefs.getState().titleModel)
   const [draft, setDraft] = useState(() => ({
@@ -161,10 +161,10 @@ export const AdvancedApiSettings = ({ onSave }: { onSave: () => void }) => {
         </>
       ) : null}
       <label>
-        {zh ? '标题生成模型（可选）' : 'Title generation model (optional)'}
+        {zt('标题生成模型（可选）', 'Title generation model (optional)')}
         <input
           value={titleModel}
-          placeholder={zh ? '留空默认跟随当前对话模型' : 'Follow current chat model if blank'}
+          placeholder={zt('留空默认跟随当前对话模型', 'Follow current chat model if blank')}
           autoCapitalize="off"
           spellCheck={false}
           onChange={(event) => {

@@ -1,3 +1,4 @@
+import { zt } from '../text.js'
 import { create } from 'zustand'
 import { android } from '../../app/android.js'
 import type { TtsVoice } from '../../services/api/speech.js'
@@ -653,13 +654,11 @@ export const getAsrSummaryLabel = (config: VoiceConfig, zh: boolean): string => 
     case 'deepseek':
       return 'DeepSeek'
     case 'system':
-      return zh ? '系统识别' : 'System'
+      return zt('系统识别', 'System')
     case 'openai': {
       const preset = OPENAI_ASR_PRESETS[config.openaiAsr.presetId]
       return config.openaiAsr.presetId === 'custom'
-        ? zh
-          ? 'OpenAI 兼容'
-          : 'OpenAI-compatible'
+        ? zt('OpenAI 兼容', 'OpenAI-compatible')
         : zh
           ? preset.label
           : preset.labelEn
@@ -667,5 +666,5 @@ export const getAsrSummaryLabel = (config: VoiceConfig, zh: boolean): string => 
   }
 }
 
-export const getDeepSeekVoiceLabel = (voice: TtsVoice, zh: boolean): string =>
-  voice === 'tide' ? (zh ? '暗潮' : 'Tide') : zh ? '海星' : 'Stella'
+export const getDeepSeekVoiceLabel = (voice: TtsVoice): string =>
+  voice === 'tide' ? (zt('暗潮', 'Tide')) : zt('海星', 'Stella')

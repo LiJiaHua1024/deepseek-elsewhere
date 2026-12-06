@@ -11,6 +11,7 @@ import { toLocalSession } from '../src/services/chat/history/toLocal.js'
 import { canContinueReply, settleReply, toRequestMessages } from '../src/services/chat/reply.js'
 import type { AssistantMessage, Session, UserMessage } from '../src/services/chat/types.js'
 import { buildReplyView } from '../src/services/chat/view.js'
+import { useSettings } from '../src/services/settings.js'
 
 const baseConfig: SearchToolsRuntimeConfig = {
   engine: 'deepseek',
@@ -533,8 +534,14 @@ describe('Client tool loop', () => {
     assert.equal(view.searchResults[0].fetched, true)
     assert.equal(view.searchResults[1].fetched, undefined)
 
-    const title = getClientToolsAreaTitle(view, false, 8000, true, true)
-    assert.equal(title, '已思考与检索（用时 6 秒 · 2 步）')
+    const previousLocale = useSettings.getState().locale
+    useSettings.setState({ locale: 'zh-CN' })
+    try {
+      const title = getClientToolsAreaTitle(view, false, 8000, true)
+      assert.equal(title, '已思考与检索（用时 6 秒 · 2 步）')
+    } finally {
+      useSettings.setState({ locale: previousLocale })
+    }
 
     const session: Session = {
       id: 'sess-1',

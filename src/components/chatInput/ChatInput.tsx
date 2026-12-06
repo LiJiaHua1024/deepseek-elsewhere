@@ -54,7 +54,7 @@ import { ContextRing } from '../../elsewhere/ContextRing.js'
 import { LowBalanceBanner } from '../../elsewhere/LowBalanceBanner.js'
 import { isSearchEngineReady, useSearchToolsConfig } from '../../elsewhere/search/config.js'
 import { isAsrReady, useVoiceConfig } from '../../elsewhere/voice/config.js'
-import { useIsZh } from '../../elsewhere/text.js'
+import { useIsZh, zt } from '../../elsewhere/text.js'
 import { ToolConfirmationBar } from '../../elsewhere/tools/ToolConfirmationBar.js'
 import { openToolsDrawer, useActiveToolsCount } from '../../elsewhere/tools/toolsDrawerState.js'
 import toolsEntryStyles from '../../elsewhere/tools/ToolsEntry.module.css'
@@ -156,7 +156,7 @@ const Input = ({
   const thinking = useSettings((state) => state.thinking)
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
-  const zh = useIsZh()
+  useIsZh()
   const search = useSettings((state) => state.search)
   const voiceConfig = useVoiceConfig((state) => state.config)
   const voiceAsrApiKey = useVoiceConfig((state) => state.secrets.asrApiKey)
@@ -707,9 +707,7 @@ const Input = ({
                   setSearch(next)
                   if (next && usingExternalSearch && !searchEngineReady) {
                     showToast(
-                      zh
-                        ? '请先在「设置 → 联网搜索与工具」配置搜索引擎'
-                        : 'Configure a search engine in Settings → Web Search & Tools'
+                      zt('请先在「设置 → 联网搜索与工具」配置搜索引擎', 'Configure a search engine in Settings → Web Search & Tools')
                     )
                   }
                 }}

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import type { TranslationMessage } from '../../i18n/index.js'
+import { zt } from '../../elsewhere/text.js'
 import { DEFAULT_CHAT_MODEL, supportsDeepSeekExtensions } from '../api/chatConfig.js'
 import { ApiError, streamChatMessage } from '../api/client.js'
 import type { CreateMessageRequest, MessageParam } from '../api/types.js'
@@ -86,8 +87,7 @@ import {
   resolveMaxOutputTokens,
   saveContextCheckpoint,
   WINDOW_TOKENS,
-  type HistoryContext,
-} from './context.js'
+  type HistoryContext } from './context.js'
 import {
   createContextSummarizer,
   includeContextSummary,
@@ -1682,12 +1682,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const nativePdfIds = preparedAttachments?.nativePdfIds ?? new Set<string>()
         lastNativePdfIds = nativePdfIds
         if (preparedAttachments?.truncations.length) {
-          const zh = useSettings.getState().locale === 'zh-CN'
           for (const item of preparedAttachments.truncations) {
             showToast(
-              zh
-                ? `扫描页共 ${item.totalPages} 页，已发送前 ${item.renderedPages} 页`
-                : `${item.totalPages} scanned pages; sent the first ${item.renderedPages}`
+              zt(`扫描页共 ${item.totalPages} 页，已发送前 ${item.renderedPages} 页`, `${item.totalPages} scanned pages; sent the first ${item.renderedPages}`)
             )
           }
         }
