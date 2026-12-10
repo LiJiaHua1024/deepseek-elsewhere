@@ -93,15 +93,16 @@ export const AssistantMessage = memo(function AssistantMessage({
   const responseText = [answer?.text, notice?.presentation === 'response' ? notice.text : null]
     .filter(Boolean)
     .join('\n\n')
+  const copyableNotice = notice && notice.copyable !== false ? notice.text : undefined
   const copyText = useMemo(() => {
     if (!android) {
-      return responseText || notice?.text
+      return responseText || copyableNotice
     }
     if (responseText) {
       return formatAndroidCopyText(responseText) || responseText
     }
-    return notice?.text
-  }, [notice?.text, responseText])
+    return copyableNotice
+  }, [copyableNotice, responseText])
   const [selecting, setSelecting] = useState(false)
   const [selectionPoint, setSelectionPoint] = useState<{ x: number; y: number } | undefined>()
   const [menuOffset, setMenuOffset] = useState<{ x: number; y: number } | undefined>()

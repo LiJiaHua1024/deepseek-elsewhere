@@ -68,10 +68,13 @@ type OpenAIItem =
       output: string
     }
 
+export type MaxTokensField = 'max_tokens' | 'max_completion_tokens'
+
 export const openAIRequest = (
   format: OpenAIFormat,
   body: CreateMessageRequest,
-  deepSeek: boolean
+  deepSeek: boolean,
+  options: { maxTokensField?: MaxTokensField } = {}
 ) => {
   let pendingReminder: string | undefined
   const messages = body.messages.flatMap<OpenAIItem>(({ role, content }) => {
@@ -218,6 +221,7 @@ export const openAIRequest = (
     body.reasoningEffort && body.reasoningEffort !== 'auto' ? body.reasoningEffort : 'medium'
   const deepSeekResponsesEffort =
     body.reasoningEffort && body.reasoningEffort !== 'auto' ? body.reasoningEffort : 'high'
+  const maxTokensField = options.maxTokensField ?? 'max_completion_tokens'
 
   if (format === 'chat') {
     return {
@@ -226,7 +230,7 @@ export const openAIRequest = (
       ...(deepSeek
         ? { max_tokens: body.max_tokens, thinking: body.thinking }
         : {
-            max_completion_tokens: body.max_tokens,
+            [maxTokensField]: body.max_tokens,
             ...(thinkingEnabled ? { reasoning_effort: customEffort } : {}),
           }),
     }
