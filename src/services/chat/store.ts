@@ -1739,7 +1739,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           initial.thinking ?? false,
           latestReminder,
           inlineFiles,
-          deepSeekExtensions
+          deepSeekExtensions,
+          custom || deepSeekExtensions
         )
         includeContextSummary(messages, context.summary)
         estimatedInput =

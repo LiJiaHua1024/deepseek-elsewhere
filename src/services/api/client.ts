@@ -213,14 +213,17 @@ const openMessageStream = (apiKey: string, body: CreateMessageRequest, signal: A
   })
 
 const DEEPSEEK_EXTENSION_UNAVAILABLE =
-  /\b(?:server-side tool calls|deepseek_web_search|deepseek_read_url|title generation)\b.*\bunavailable for model\b/i
+  /\b(?:latest_reminder|server-side tool calls|deepseek_web_search|deepseek_read_url|title generation)\b.*\bunavailable for model\b/i
 
 const DEEPSEEK_EXTENSION_INPUT_TOO_LONG =
   /\buser input too long, \d+ tokens exceeds max 32768 tokens\b/i
 
-const stripDeepSeekExtensions = (
+export const stripDeepSeekExtensions = (
   body: CreateMessageRequest,
-  stripClientTools = false
+  {
+    stripClientTools = false,
+    stripLatestReminder = false,
+  }: { stripClientTools?: boolean; stripLatestReminder?: boolean } = {}
 ): CreateMessageRequest => {
   const keepToolBlocks = !stripClientTools && Boolean(body.clientTools?.length)
   return {
@@ -229,24 +232,26 @@ const stripDeepSeekExtensions = (
     ...(stripClientTools ? { clientTools: undefined } : {}),
     safety_check: undefined,
     title: undefined,
-    messages: body.messages.map((message) => {
-      if (message.role !== 'assistant') {
-        return message
-      }
-      return {
-        ...message,
-        content: message.content.filter(
-          (block) =>
-            block.type === 'text' ||
-            block.type === 'thinking' ||
-            (keepToolBlocks && block.type === 'tool_use')
-        ),
-      }
-    }),
+    messages: body.messages
+      .filter((message) => !(stripLatestReminder && message.role === 'latest_reminder'))
+      .map((message) => {
+        if (message.role !== 'assistant') {
+          return message
+        }
+        return {
+          ...message,
+          content: message.content.filter(
+            (block) =>
+              block.type === 'text' ||
+              block.type === 'thinking' ||
+              (keepToolBlocks && block.type === 'tool_use')
+          ),
+        }
+      }),
   }
 }
 
-const withDeepSeekExtensionsFallback = (
+export const withDeepSeekExtensionsFallback = (
   body: CreateMessageRequest,
   send: (requestBody: CreateMessageRequest) => Promise<Response>,
   onExtensionsFallback?: () => void
@@ -260,15 +265,22 @@ const withDeepSeekExtensionsFallback = (
       error instanceof ApiError &&
       error.status === 400 &&
       DEEPSEEK_EXTENSION_UNAVAILABLE.test(error.message)
+    const hasLatestReminder = body.messages.some((message) => message.role === 'latest_reminder')
     const hasStrippableFields =
       Boolean(body.tools?.length || body.safety_check || body.title?.enabled) ||
-      (inputTooLong && Boolean(body.clientTools?.length))
+      (inputTooLong && Boolean(body.clientTools?.length)) ||
+      (extensionUnavailable && hasLatestReminder)
     if (!hasStrippableFields || !(inputTooLong || extensionUnavailable)) {
       throw error
     }
     onExtensionsFallback?.()
     // 扩展模式在生成前被拒绝时，用同一协议的基础模式发送同一上下文。
-    return send(stripDeepSeekExtensions(body, inputTooLong))
+    return send(
+      stripDeepSeekExtensions(body, {
+        stripClientTools: inputTooLong,
+        stripLatestReminder: extensionUnavailable,
+      })
+    )
   })
 
 /**

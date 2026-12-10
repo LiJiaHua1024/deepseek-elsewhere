@@ -1,12 +1,22 @@
 export const DEFAULT_CHAT_MODEL = 'deepseek-flash'
 
-/** DeepSeek 服务端联网工具与自动标题目前仅支持 Flash，Pro 及映射到 Pro 的别名不支持。 */
+const DEEPSEEK_PRO_MODEL = /^deepseek-(?:.*-|[a-z]*\d+)?pro(?:$|[-.])/
+
+/** DeepSeek 服务端扩展（联网工具、自动标题、latest_reminder）目前仅支持 Flash，Pro 及映射到 Pro 的别名不支持。 */
 export const supportsDeepSeekExtensions = (model: string): boolean => {
   const normalized = model.trim().toLowerCase()
   if (!normalized) {
     return true
   }
-  return !/^deepseek-.*-pro(?:$|-)/.test(normalized) && !normalized.startsWith('claude-opus')
+  // 兼容 provider/model 前缀、OpenRouter/Ollama 的 :tag 后缀以及空格/下划线别名。
+  const tail = normalized.replace(/\/+$/, '').split('/').pop() ?? normalized
+  const candidates = tail
+    .split(':')
+    .filter(Boolean)
+    .map((segment) => segment.replace(/[ _]+/g, '-'))
+  return candidates.every(
+    (name) => !DEEPSEEK_PRO_MODEL.test(name) && !name.startsWith('claude-opus')
+  )
 }
 
 export const CHAT_API_FORMATS = {
