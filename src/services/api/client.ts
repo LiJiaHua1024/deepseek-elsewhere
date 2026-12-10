@@ -12,6 +12,7 @@ import { readMessageEvent } from './parseEvent.js'
 import { readServerSentEvents } from './sse.js'
 import type {
   ApiErrorBody,
+  AssistantBlockParam,
   CreateMessageRequest,
   FileObject,
   FilePurpose,
@@ -170,9 +171,28 @@ export const serializeOfficialAnthropicBody = (body: CreateMessageRequest) => {
     safety_check,
     title,
   } = body
-  const officialMessages = messages.filter(
-    (message) => !(message.role === 'latest_reminder' && isLocalDateReminder(message.content))
-  )
+  const officialMessages = messages
+    .filter(
+      (message) => !(message.role === 'latest_reminder' && isLocalDateReminder(message.content))
+    )
+    .map((message) => {
+      if (message.role !== 'assistant') {
+        return message
+      }
+      return {
+        ...message,
+        content: message.content.map((block) =>
+          block.type === 'tool_use'
+            ? {
+                type: 'tool_use' as const,
+                id: block.id,
+                name: block.name,
+                input: block.input,
+              }
+            : block
+        ),
+      }
+    })
   const base = {
     model,
     max_tokens,
@@ -413,11 +433,21 @@ export const customMessagesRequest = ({
     }
     if (message.role === 'assistant') {
       pendingReminder = undefined
-      const content = message.content.filter((block) => {
-        if (block.type === 'text' || block.type === 'tool_use') {
-          return true
+      const content = message.content.flatMap<AssistantBlockParam>((block) => {
+        if (block.type === 'text') {
+          return [block]
         }
-        return block.type === 'thinking' && Boolean(block.signature)
+        if (block.type === 'tool_use') {
+          return [
+            {
+              type: 'tool_use',
+              id: block.id,
+              name: block.name,
+              input: block.input,
+            },
+          ]
+        }
+        return block.type === 'thinking' && block.signature ? [block] : []
       })
       if (content.length) {
         serializedMessages.push({ ...message, content })

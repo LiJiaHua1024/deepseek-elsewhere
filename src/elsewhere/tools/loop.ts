@@ -48,7 +48,14 @@ export type ClientToolLoopResult = {
 type CollectedBlock =
   | { kind: 'thinking'; thinking: string; signature: string }
   | { kind: 'text'; text: string }
-  | { kind: 'tool_use'; id: string; name: string; initialInput: unknown; jsonBuffer: string }
+  | {
+      kind: 'tool_use'
+      id: string
+      name: string
+      initialInput: unknown
+      jsonBuffer: string
+      extraContent?: Record<string, unknown>
+    }
 
 type ParsedToolCall = {
   id: string
@@ -130,6 +137,7 @@ const buildAssistantStepMessage = (
         id: block.id,
         name: block.name,
         input: parsed?.input ?? {},
+        ...(block.extraContent ? { extraContent: block.extraContent } : {}),
       }
       content.push(toolParam)
     }
@@ -215,6 +223,7 @@ export const runClientToolLoop = async ({
             name: block.name,
             initialInput: block.input,
             jsonBuffer: '',
+            ...(block.extraContent ? { extraContent: block.extraContent } : {}),
           })
         }
       } else if (event.type === 'content_block_delta') {
@@ -228,6 +237,15 @@ export const runClientToolLoop = async ({
             entry.text += event.delta.text
           } else if (entry.kind === 'tool_use' && event.delta.type === 'input_json_delta') {
             entry.jsonBuffer += event.delta.partial_json
+          } else if (entry.kind === 'tool_use' && event.delta.type === 'tool_use_meta_delta') {
+            if (event.delta.id) {
+              entry.id = event.delta.id
+            }
+            if (event.delta.extraContent) {
+              entry.extraContent = entry.extraContent
+                ? { ...entry.extraContent, ...event.delta.extraContent }
+                : event.delta.extraContent
+            }
           }
         }
       } else if (event.type === 'message_start' && event.message.usage) {

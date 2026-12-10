@@ -121,7 +121,14 @@ export type ServerToolBlock =
   | WebFetchToolResultBlock
 
 /** 用于识别客户端工具调用的内容块类型 */
-export type ToolUseBlock = { type: 'tool_use'; id: string; name: string; input: unknown }
+export type ToolUseBlock = {
+  type: 'tool_use'
+  id: string
+  name: string
+  input: unknown
+  /** Gemini 等厂商的调用签名，必须原样回传 */
+  extraContent?: Record<string, unknown>
+}
 
 // ---------- 请求 ----------
 
@@ -155,6 +162,8 @@ export type ClientToolUseBlockParam = {
   id: string
   name: string
   input: Record<string, unknown>
+  /** 原样保留 tool_calls[].extra_content，例如 Gemini thought_signature */
+  extraContent?: Record<string, unknown>
 }
 
 export type ToolResultBlockParam = {
@@ -248,6 +257,7 @@ export type ContentBlockDelta =
   | { type: 'signature_delta'; signature: string }
   | { type: 'citations_delta'; citation: TextCitation }
   | { type: 'input_json_delta'; partial_json: string }
+  | { type: 'tool_use_meta_delta'; id?: string; extraContent?: Record<string, unknown> }
 
 /** 流式事件：SSE 的 event 名与 JSON 的 type 相同，以 message_stop 结束，不发送 [DONE] */
 export type MessageStreamEvent =
