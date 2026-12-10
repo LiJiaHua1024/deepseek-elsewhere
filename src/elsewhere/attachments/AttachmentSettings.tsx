@@ -1,15 +1,15 @@
 import clsx from 'clsx'
 import { setCustomPdfMode, setSliceLongImage, useElsewherePrefs } from '../preferences.js'
-import { useIsZh } from '../text.js'
+import { useText } from '../text.js'
 import { SettingsSwitch } from '../SettingsSwitch.js'
 import styles from './AttachmentSettings.module.css'
 
 export const AttachmentSettings = () => {
-  const zh = useIsZh()
+  const tx = useText()
   const sliceLongImage = useElsewherePrefs((state) => state.sliceLongImage)
   const customPdfMode = useElsewherePrefs((state) => state.customPdfMode)
-  const sliceLabel = zh ? '长图自动切分' : 'Slice long images'
-  const pdfLabel = zh ? '第三方接口 PDF 处理' : 'PDF handling for custom APIs'
+  const sliceLabel = tx('长图自动切分', 'Slice long images')
+  const pdfLabel = tx('第三方接口 PDF 处理', 'PDF handling for custom APIs')
   return (
     <div className={styles.group}>
       <div className={styles.card}>
@@ -17,9 +17,10 @@ export const AttachmentSettings = () => {
           <div className={styles.text}>
             <div className={styles.label}>{sliceLabel}</div>
             <div className={styles.description}>
-              {zh
-                ? '第三方接口发送超长截图时自动切片，避免文字模糊'
-                : 'Slice very long screenshots for custom APIs to keep text sharp'}
+              {tx(
+                '第三方接口发送超长截图时自动切片，避免文字模糊',
+                'Slice very long screenshots for custom APIs to keep text sharp'
+              )}
             </div>
           </div>
           <SettingsSwitch
@@ -35,12 +36,14 @@ export const AttachmentSettings = () => {
             <div className={styles.label}>{pdfLabel}</div>
             <div className={styles.description}>
               {customPdfMode === 'auto'
-                ? zh
-                  ? '优先按接口支持情况处理，不支持或文件过大时自动在本地提取'
-                  : 'Use native PDF when supported; extract locally when unsupported or too large'
-                : zh
-                  ? '统一在本地提取文本，扫描页自动转为图片发送'
-                  : 'Always extract text locally and render scanned pages as images'}
+                ? tx(
+                    '优先按接口支持情况处理，不支持或文件过大时自动在本地提取',
+                    'Use native PDF when supported; extract locally when unsupported or too large'
+                  )
+                : tx(
+                    '统一在本地提取文本，扫描页自动转为图片发送',
+                    'Always extract text locally and render scanned pages as images'
+                  )}
             </div>
           </div>
           <div className={styles.segmented} role="radiogroup" aria-label={pdfLabel}>
@@ -51,7 +54,7 @@ export const AttachmentSettings = () => {
               className={clsx(styles.segment, customPdfMode === 'auto' && styles.segmentActive)}
               onClick={() => setCustomPdfMode('auto')}
             >
-              {zh ? '自动' : 'Auto'}
+              {tx('自动', 'Auto')}
             </button>
             <button
               type="button"
@@ -60,7 +63,7 @@ export const AttachmentSettings = () => {
               className={clsx(styles.segment, customPdfMode === 'local' && styles.segmentActive)}
               onClick={() => setCustomPdfMode('local')}
             >
-              {zh ? '始终本地提取' : 'Always local'}
+              {tx('始终本地提取', 'Always local')}
             </button>
           </div>
         </div>

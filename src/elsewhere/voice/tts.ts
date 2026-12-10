@@ -4,6 +4,7 @@ import { ApiError } from '../../services/api/client.js'
 import { synthesize, TTS_SAMPLE_RATE, type TtsVoice } from '../../services/api/speech.js'
 import { useSettings } from '../../services/settings.js'
 import { performHttpRequest, performHttpStream } from '../search/http.js'
+import { pickText } from '../text.js'
 import {
   buildAudioSpeechUrl,
   buildOpenRouterSpeechModelsUrl,
@@ -746,6 +747,13 @@ export const getSamplePreviewText = (langHint?: string): string => {
   }
   if (lower.startsWith('ja')) {
     return 'こんにちは、こちらは音声のプレビューです。'
+  }
+  if (lower === 'zh-hant' || lower === 'zh-hk' || lower === 'zh-tw') {
+    return pickText(
+      lower === 'zh-hk' ? 'zh-HK' : 'zh-Hant',
+      '你好，这是 Elsewhere 的语音朗读试听效果。',
+      'Hello, this is a voice preview for Elsewhere.'
+    )
   }
   return '你好，这是 Elsewhere 的语音朗读试听效果。'
 }

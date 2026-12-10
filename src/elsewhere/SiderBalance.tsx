@@ -7,12 +7,12 @@ import {
   refreshBalance,
   useBalanceStore,
 } from './balanceStore.js'
-import { useIsZh } from './text.js'
+import { useText } from './text.js'
 import styles from './SiderBalance.module.css'
 
 /** 侧边栏底部账号名下方的轻量余额行；无官方 Key 或尚未查到余额时隐藏。 */
 export const SiderBalance = memo(function SiderBalance({ active }: { active: boolean }) {
-  const zh = useIsZh()
+  const tx = useText()
   const apiKey = useSettings((state) => state.apiKey)
   const snapshot = useBalanceStore((state) => state.snapshot)
 
@@ -33,16 +33,10 @@ export const SiderBalance = memo(function SiderBalance({ active }: { active: boo
   }
 
   const label = !snapshot.isAvailable
-    ? zh
-      ? `余额 ${compact} · 不足`
-      : `Balance ${compact} · Low`
+    ? tx('余额 {compact} · 不足', 'Balance {compact} · Low', { compact })
     : low
-      ? zh
-        ? `余额 ${compact} · 偏低`
-        : `Balance ${compact} · Low`
-      : zh
-        ? `余额 ${compact}`
-        : `Balance ${compact}`
+      ? tx('余额 {compact} · 偏低', 'Balance {compact} · Low', { compact })
+      : tx('余额 {compact}', 'Balance {compact}', { compact })
 
   return <span className={clsx(styles.balance, low && styles.low)}>{label}</span>
 })

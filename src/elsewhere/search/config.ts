@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import type { Locale } from '../../i18n/locale.js'
+import { pickText, resolveLocale } from '../text.js'
 import type {
   SearchEngineId,
   SearchEngineKeyId,
@@ -26,12 +28,16 @@ export const SEARCH_ENGINE_OPTIONS: readonly { id: SearchEngineId; label: string
     { id: 'searxng', label: 'SearXNG' },
   ]
 
-export const getSearchEngineLabel = (id: SearchEngineId, zh = true): string => {
+export const getSearchEngineLabel = (
+  id: SearchEngineId,
+  localeOrZh: Locale | boolean = true
+): string => {
   const item = SEARCH_ENGINE_OPTIONS.find((option) => option.id === id)
   if (!item) {
     return id
   }
-  return !zh && item.enLabel ? item.enLabel : item.label
+  const locale = resolveLocale(localeOrZh)
+  return item.enLabel ? pickText(locale, item.label, item.enLabel) : item.label
 }
 
 export const normalizeHttpBaseUrl = (raw: string): string | null => {

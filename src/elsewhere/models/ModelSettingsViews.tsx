@@ -10,7 +10,7 @@ import { Select } from '../../components/base/Select.js'
 import { CHAT_API_FORMATS, type ChatApiFormat } from '../../services/api/chatConfig.js'
 import { useSettings } from '../../services/settings.js'
 import { setTitleModel, useElsewherePrefs } from '../preferences.js'
-import { useIsZh } from '../text.js'
+import { useText } from '../text.js'
 import {
   addCustomProvider,
   addManualModel,
@@ -43,7 +43,7 @@ export const ModelProviderListView = ({
   onAdd: () => void
   onSelectProvider: (providerId: string) => void
 }) => {
-  const zh = useIsZh()
+  const tx = useText()
   const providers = useModelProviders((state) => state.providers)
   const officialApiKey = useSettings((state) => state.apiKey)
   const titleModel = useElsewherePrefs((state) => state.titleModel)
@@ -57,16 +57,16 @@ export const ModelProviderListView = ({
     <div className={clsx(styles.container, variant === 'android' && styles.androidContainer)}>
       {variant === 'web' ? (
         <div className={styles.topBar}>
-          <span className={styles.pageTitle}>{zh ? '模型服务' : 'Model services'}</span>
+          <span className={styles.pageTitle}>{tx('模型服务', 'Model services')}</span>
           <button type="button" className={styles.secondaryButton} onClick={onAdd}>
-            {zh ? '+ 添加' : '+ Add'}
+            {tx('+ 添加', '+ Add')}
           </button>
         </div>
       ) : null}
 
       <section className={styles.group}>
         {variant === 'android' ? (
-          <div className={styles.sectionLabel}>{zh ? '服务商' : 'Providers'}</div>
+          <div className={styles.sectionLabel}>{tx('服务商', 'Providers')}</div>
         ) : null}
         <div className={styles.listCard}>
           {providers.map((provider) => {
@@ -74,22 +74,18 @@ export const ModelProviderListView = ({
               ? Boolean(officialApiKey?.trim())
               : Boolean(provider.apiKey.trim())
             const enabledCount = provider.models.filter((item) => item.enabled).length
+            const providerDisplayName =
+              provider.id === 'siliconflow' && provider.name === '硅基流动'
+                ? tx('硅基流动', '硅基流动')
+                : provider.name
             const secondaryText = provider.builtin
-              ? zh
-                ? '使用当前 DeepSeek API Key'
-                : 'Uses current DeepSeek API Key'
-              : provider.baseUrl || (zh ? '未配置接口地址' : 'No base URL')
+              ? tx('使用当前 DeepSeek API Key', 'Uses current DeepSeek API Key')
+              : provider.baseUrl || tx('未配置接口地址', 'No base URL')
             const statusText = !provider.enabled
-              ? zh
-                ? '已停用'
-                : 'Disabled'
+              ? tx('已停用', 'Disabled')
               : enabledCount > 0
-                ? zh
-                  ? `已启用 · ${enabledCount}`
-                  : `${enabledCount} active`
-                : zh
-                  ? '已启用'
-                  : 'Enabled'
+                ? tx('已启用 · {count}', '{count} active', { count: enabledCount })
+                : tx('已启用', 'Enabled')
 
             return (
               <button
@@ -103,7 +99,7 @@ export const ModelProviderListView = ({
                   aria-hidden="true"
                 />
                 <span className={styles.providerMeta}>
-                  <span className={styles.providerName}>{provider.name}</span>
+                  <span className={styles.providerName}>{providerDisplayName}</span>
                   <span className={styles.providerSub}>{secondaryText}</span>
                 </span>
                 <span className={styles.rowValueGroup}>
@@ -120,22 +116,20 @@ export const ModelProviderListView = ({
 
       <section className={styles.group}>
         {variant === 'android' ? (
-          <div className={styles.sectionLabel}>{zh ? '辅助设置' : 'Preferences'}</div>
+          <div className={styles.sectionLabel}>{tx('辅助设置', 'Preferences')}</div>
         ) : null}
         <div className={styles.card}>
           <label className={styles.field}>
             <span className={styles.fieldLabel}>
-              {zh ? '标题生成模型（可选）' : 'Title generation model (optional)'}
+              {tx('标题生成模型（可选）', 'Title generation model (optional)')}
             </span>
             <input
               className={styles.input}
               value={titleDraft}
               placeholder={
-                zh
-                  ? variant === 'android'
-                    ? '输入模型 ID，如 deepseek-flash'
-                    : '留空默认跟随当前对话模型'
-                  : 'Follow current chat model if blank'
+                variant === 'android'
+                  ? tx('输入模型 ID，如 deepseek-flash', 'Follow current chat model if blank')
+                  : tx('留空默认跟随当前对话模型', 'Follow current chat model if blank')
               }
               autoCapitalize="off"
               spellCheck={false}
@@ -148,9 +142,10 @@ export const ModelProviderListView = ({
           </label>
         </div>
         <p className={styles.caption}>
-          {zh
-            ? '留空时默认使用当前对话模型自动生成会话标题。'
-            : 'Leaves blank to follow the active chat model when generating titles.'}
+          {tx(
+            '留空时默认使用当前对话模型自动生成会话标题。',
+            'Leaves blank to follow the active chat model when generating titles.'
+          )}
         </p>
       </section>
     </div>
@@ -170,7 +165,7 @@ export const ModelProviderAddView = ({
   onBack?: () => void
   onSaved: (createdProviderId: string) => void
 }) => {
-  const zh = useIsZh()
+  const tx = useText()
   const [name, setName] = useState('')
   const [format, setFormat] = useState<ChatApiFormat>('chat')
   const [baseUrl, setBaseUrl] = useState('')
@@ -180,16 +175,16 @@ export const ModelProviderAddView = ({
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
     if (!name.trim()) {
-      setError(zh ? '请填写服务名称' : 'Enter a provider name')
+      setError(tx('请填写服务名称', 'Enter a provider name'))
       return
     }
     if (!normalizeProviderBaseUrl(baseUrl)) {
-      setError(zh ? '请填写有效的 http(s) 接口地址' : 'Enter a valid http(s) base URL')
+      setError(tx('请填写有效的 http(s) 接口地址', 'Enter a valid http(s) base URL'))
       return
     }
     const created = addCustomProvider({ name, format, baseUrl, apiKey })
     if (!created) {
-      setError(zh ? '无法保存该服务配置' : 'Unable to save provider')
+      setError(tx('无法保存该服务配置', 'Unable to save provider'))
       return
     }
     onSaved(created.id)
@@ -206,20 +201,20 @@ export const ModelProviderAddView = ({
           {onBack ? (
             <button type="button" className={styles.backButton} onClick={onBack}>
               <IconChevronRightOutline14 />
-              {zh ? '返回' : 'Back'}
+              {tx('返回', 'Back')}
             </button>
           ) : null}
-          <span className={styles.pageTitle}>{zh ? '添加服务商' : 'Add provider'}</span>
+          <span className={styles.pageTitle}>{tx('添加服务商', 'Add provider')}</span>
         </div>
       ) : null}
 
       <div className={styles.card}>
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>{zh ? '名称' : 'Name'}</span>
+          <span className={styles.fieldLabel}>{tx('名称', 'Name')}</span>
           <input
             className={styles.input}
             value={name}
-            placeholder={zh ? '如 OpenAI Compatible' : 'Provider name'}
+            placeholder={tx('如 OpenAI Compatible', 'Provider name')}
             onChange={(event) => {
               setName(event.target.value)
               setError('')
@@ -229,10 +224,10 @@ export const ModelProviderAddView = ({
 
         {variant !== 'android' || !onPickFormat ? (
           <label className={styles.field}>
-            <span className={styles.fieldLabel}>{zh ? '协议格式' : 'Protocol'}</span>
+            <span className={styles.fieldLabel}>{tx('协议格式', 'Protocol')}</span>
             <Select
               className={styles.formatSelect}
-              ariaLabel={zh ? '协议格式' : 'Protocol'}
+              ariaLabel={tx('协议格式', 'Protocol')}
               value={format}
               options={FORMAT_OPTIONS}
               onChange={(value) => {
@@ -244,7 +239,7 @@ export const ModelProviderAddView = ({
         ) : null}
 
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>{zh ? '接口地址' : 'Base URL'}</span>
+          <span className={styles.fieldLabel}>{tx('接口地址', 'Base URL')}</span>
           <input
             className={styles.input}
             type="url"
@@ -286,7 +281,7 @@ export const ModelProviderAddView = ({
         {variant === 'web' ? (
           <div className={styles.actionsRow}>
             <button type="submit" className={styles.primaryButton}>
-              {zh ? '保存' : 'Save'}
+              {tx('保存', 'Save')}
             </button>
           </div>
         ) : null}
@@ -304,7 +299,7 @@ export const ModelProviderAddView = ({
               })
             }
           >
-            <span className={styles.rowLabel}>{zh ? '协议格式' : 'Protocol'}</span>
+            <span className={styles.rowLabel}>{tx('协议格式', 'Protocol')}</span>
             <span className={styles.rowValueGroup}>
               <span className={styles.rowValue}>{CHAT_API_FORMATS[format]}</span>
               <span className={styles.rowChevron} aria-hidden="true">
@@ -339,7 +334,7 @@ export const ModelProviderDetailView = ({
   onManageModels: () => void
   onDeleted: () => void
 }) => {
-  const zh = useIsZh()
+  const tx = useText()
   const provider = useModelProviders((state) =>
     state.providers.find((item) => item.id === providerId)
   )
@@ -398,12 +393,10 @@ export const ModelProviderDetailView = ({
           ok: true,
           text:
             result.modelCount !== undefined && result.modelCount > 0
-              ? zh
-                ? `连接正常（检测到 ${result.modelCount} 个模型）`
-                : `Connected (${result.modelCount} models)`
-              : zh
-                ? '连接正常'
-                : 'Connected',
+              ? tx('连接正常（检测到 {count} 个模型）', 'Connected ({count} models)', {
+                  count: result.modelCount,
+                })
+              : tx('连接正常', 'Connected'),
         })
       } else {
         setTestResult({ ok: false, text: result.error })
@@ -412,7 +405,7 @@ export const ModelProviderDetailView = ({
       if (!controller.signal.aborted) {
         setTestResult({
           ok: false,
-          text: error instanceof Error ? error.message : zh ? '检测失败' : 'Check failed',
+          text: error instanceof Error ? error.message : tx('检测失败', 'Check failed'),
         })
       }
     } finally {
@@ -423,6 +416,11 @@ export const ModelProviderDetailView = ({
     }
   }
 
+  const providerDisplayName =
+    provider.id === 'siliconflow' && provider.name === '硅基流动'
+      ? tx('硅基流动', '硅基流动')
+      : provider.name
+
   return (
     <div className={clsx(styles.container, variant === 'android' && styles.androidContainer)}>
       {variant === 'web' ? (
@@ -430,12 +428,12 @@ export const ModelProviderDetailView = ({
           {onBack ? (
             <button type="button" className={styles.backButton} onClick={onBack}>
               <IconChevronRightOutline14 />
-              {zh ? '返回' : 'Back'}
+              {tx('返回', 'Back')}
             </button>
           ) : null}
-          <span className={styles.pageTitle}>{provider.name}</span>
+          <span className={styles.pageTitle}>{providerDisplayName}</span>
           <SettingsSwitch
-            label={provider.name}
+            label={providerDisplayName}
             checked={provider.enabled}
             onToggle={() => setProviderEnabled(provider.id, !provider.enabled)}
           />
@@ -446,9 +444,9 @@ export const ModelProviderDetailView = ({
         <div className={styles.listCard}>
           {variant === 'android' ? (
             <div className={styles.switchRow}>
-              <span className={styles.rowLabel}>{zh ? '启用此服务' : 'Enable provider'}</span>
+              <span className={styles.rowLabel}>{tx('启用此服务', 'Enable provider')}</span>
               <SettingsSwitch
-                label={provider.name}
+                label={providerDisplayName}
                 checked={provider.enabled}
                 onToggle={() => setProviderEnabled(provider.id, !provider.enabled)}
               />
@@ -465,7 +463,7 @@ export const ModelProviderDetailView = ({
                 )
               }
             >
-              <span className={styles.rowLabel}>{zh ? '协议格式' : 'Protocol'}</span>
+              <span className={styles.rowLabel}>{tx('协议格式', 'Protocol')}</span>
               <span className={styles.rowValueGroup}>
                 <span className={styles.rowValue}>{CHAT_API_FORMATS[provider.format]}</span>
                 <span className={styles.rowChevron} aria-hidden="true">
@@ -475,10 +473,10 @@ export const ModelProviderDetailView = ({
             </button>
           ) : (
             <div className={styles.selectRow}>
-              <span className={styles.rowLabel}>{zh ? '协议格式' : 'Protocol'}</span>
+              <span className={styles.rowLabel}>{tx('协议格式', 'Protocol')}</span>
               <Select
                 className={styles.formatSelect}
-                ariaLabel={zh ? '协议格式' : 'Protocol'}
+                ariaLabel={tx('协议格式', 'Protocol')}
                 value={provider.format}
                 options={FORMAT_OPTIONS}
                 onChange={(value) => updateProvider(provider.id, { format: value })}
@@ -491,7 +489,7 @@ export const ModelProviderDetailView = ({
               <div className={styles.providerMeta}>
                 <span className={styles.rowLabel}>API Key</span>
                 <span className={styles.providerSub}>
-                  {zh ? '使用当前 DeepSeek API Key' : 'Uses current DeepSeek API Key'}
+                  {tx('使用当前 DeepSeek API Key', 'Uses current DeepSeek API Key')}
                 </span>
               </div>
               <button
@@ -500,7 +498,7 @@ export const ModelProviderDetailView = ({
                 disabled={testing}
                 onClick={() => void handleTest()}
               >
-                {testing ? (zh ? '检测中…' : 'Testing…') : zh ? '检测' : 'Test'}
+                {testing ? tx('检测中…', 'Testing…') : tx('检测', 'Test')}
               </button>
             </div>
           ) : null}
@@ -521,7 +519,7 @@ export const ModelProviderDetailView = ({
       {!provider.builtin ? (
         <section className={styles.group}>
           {variant === 'android' ? (
-            <div className={styles.sectionLabel}>{zh ? '连接配置' : 'Connection'}</div>
+            <div className={styles.sectionLabel}>{tx('连接配置', 'Connection')}</div>
           ) : null}
           <div className={styles.card}>
             <div className={styles.field}>
@@ -548,13 +546,13 @@ export const ModelProviderDetailView = ({
                   disabled={testing}
                   onClick={() => void handleTest()}
                 >
-                  {testing ? (zh ? '检测中…' : 'Testing…') : zh ? '检测' : 'Test'}
+                  {testing ? tx('检测中…', 'Testing…') : tx('检测', 'Test')}
                 </button>
               </div>
             </div>
 
             <label className={styles.field}>
-              <span className={styles.fieldLabel}>{zh ? '接口地址' : 'Base URL'}</span>
+              <span className={styles.fieldLabel}>{tx('接口地址', 'Base URL')}</span>
               <input
                 className={styles.input}
                 type="url"
@@ -575,7 +573,7 @@ export const ModelProviderDetailView = ({
                 onBlur={() => {
                   const normalized = normalizeProviderBaseUrl(baseUrlInput)
                   if (!normalized) {
-                    setUrlError(zh ? '接口地址格式无效' : 'Invalid base URL')
+                    setUrlError(tx('接口地址格式无效', 'Invalid base URL'))
                   } else {
                     setBaseUrlInput(normalized)
                     updateProvider(provider.id, { baseUrl: normalized })
@@ -604,18 +602,18 @@ export const ModelProviderDetailView = ({
       <section className={styles.group}>
         <div className={styles.sectionHeaderRow}>
           <span className={styles.sectionLabelInline}>
-            {zh
-              ? `已启用模型（${enabledModels.length}）`
-              : `Enabled models (${enabledModels.length})`}
+            {tx('已启用模型（{count}）', 'Enabled models ({count})', {
+              count: enabledModels.length,
+            })}
           </span>
           <button type="button" className={styles.linkButton} onClick={onManageModels}>
-            {zh ? '+ 管理' : '+ Manage'}
+            {tx('+ 管理', '+ Manage')}
           </button>
         </div>
         <div className={styles.listCard}>
           {enabledModels.length === 0 ? (
             <div className={styles.emptyNotice}>
-              {zh ? '尚未启用模型，点下方「管理模型」拉取或手动添加' : 'No models enabled yet'}
+              {tx('尚未启用模型，点下方「管理模型」拉取或手动添加', 'No models enabled yet')}
             </div>
           ) : (
             enabledModels.map((model) => (
@@ -627,7 +625,7 @@ export const ModelProviderDetailView = ({
                 <button
                   type="button"
                   className={styles.circleBtn}
-                  aria-label={zh ? `移除 ${model.id}` : `Remove ${model.id}`}
+                  aria-label={tx('移除 {id}', 'Remove {id}', { id: model.id })}
                   onClick={() => toggleProviderModel(provider.id, model.id, false)}
                 >
                   −
@@ -636,7 +634,7 @@ export const ModelProviderDetailView = ({
             ))
           )}
           <button type="button" className={styles.navRow} onClick={onManageModels}>
-            <span className={styles.navRowLabel}>{zh ? '管理模型' : 'Manage models'}</span>
+            <span className={styles.navRowLabel}>{tx('管理模型', 'Manage models')}</span>
             <span className={styles.rowChevron} aria-hidden="true">
               <IconChevronRightOutline14 />
             </span>
@@ -654,7 +652,7 @@ export const ModelProviderDetailView = ({
             }
           }}
         >
-          {zh ? '删除此服务' : 'Delete provider'}
+          {tx('删除此服务', 'Delete provider')}
         </button>
       ) : null}
     </div>
@@ -670,7 +668,7 @@ export const ModelManageView = ({
   providerId: string
   onBack?: () => void
 }) => {
-  const zh = useIsZh()
+  const tx = useText()
   const provider = useModelProviders((state) =>
     state.providers.find((item) => item.id === providerId)
   )
@@ -733,7 +731,7 @@ export const ModelManageView = ({
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        setFetchError(error instanceof Error ? error.message : zh ? '拉取失败' : 'Fetch failed')
+        setFetchError(error instanceof Error ? error.message : tx('拉取失败', 'Fetch failed'))
       }
     } finally {
       if (abortRef.current === controller) {
@@ -757,7 +755,7 @@ export const ModelManageView = ({
 
   const grouped = new Map<string, typeof filteredModels>()
   for (const model of filteredModels) {
-    const groupName = model.group || '其他'
+    const groupName = model.group || tx('其他', '其他')
     const list = grouped.get(groupName)
     if (list) {
       list.push(model)
@@ -769,7 +767,7 @@ export const ModelManageView = ({
   const handleManualSubmit = (event: React.FormEvent) => {
     event.preventDefault()
     if (!manualId.trim()) {
-      setManualError(zh ? '请填写模型 ID' : 'Enter a model ID')
+      setManualError(tx('请填写模型 ID', 'Enter a model ID'))
       return
     }
     const parsedWindow = manualWindow.trim() ? Number(manualWindow.trim()) : undefined
@@ -777,7 +775,7 @@ export const ModelManageView = ({
       parsedWindow !== undefined &&
       (!Number.isSafeInteger(parsedWindow) || parsedWindow < 1024)
     ) {
-      setManualError(zh ? '上下文窗口须为不小于 1024 的整数' : 'Context window must be >= 1024')
+      setManualError(tx('上下文窗口须为不小于 1024 的整数', 'Context window must be >= 1024'))
       return
     }
     if (
@@ -795,6 +793,11 @@ export const ModelManageView = ({
     }
   }
 
+  const providerDisplayName =
+    provider.id === 'siliconflow' && provider.name === '硅基流动'
+      ? tx('硅基流动', '硅基流动')
+      : provider.name
+
   return (
     <div className={clsx(styles.container, variant === 'android' && styles.androidContainer)}>
       {variant === 'web' ? (
@@ -802,10 +805,12 @@ export const ModelManageView = ({
           {onBack ? (
             <button type="button" className={styles.backButton} onClick={onBack}>
               <IconChevronRightOutline14 />
-              {zh ? '返回' : 'Back'}
+              {tx('返回', 'Back')}
             </button>
           ) : null}
-          <span className={styles.pageTitle}>{zh ? `管理模型 · ${provider.name}` : provider.name}</span>
+          <span className={styles.pageTitle}>
+            {tx('管理模型 · {name}', '{name}', { name: providerDisplayName })}
+          </span>
         </div>
       ) : null}
 
@@ -817,7 +822,7 @@ export const ModelManageView = ({
           <input
             type="search"
             className={styles.searchInput}
-            placeholder={zh ? '搜索模型名称或 ID' : 'Search model name or ID'}
+            placeholder={tx('搜索模型名称或 ID', 'Search model name or ID')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -833,7 +838,7 @@ export const ModelManageView = ({
             }
           }}
         >
-          {fetching ? (zh ? '取消' : 'Cancel') : zh ? '拉取' : 'Fetch'}
+          {fetching ? tx('取消', 'Cancel') : tx('拉取', 'Fetch')}
         </button>
       </div>
 
@@ -847,12 +852,11 @@ export const ModelManageView = ({
         <div className={styles.listCard}>
           <div className={styles.emptyNotice}>
             {provider.models.length === 0
-              ? zh
-                ? '点击右上「拉取」获取可用模型，或手动添加模型 ID'
-                : 'Fetch models or add a model ID manually'
-              : zh
-                ? '没有匹配的模型'
-                : 'No matching models'}
+              ? tx(
+                  '点击右上「拉取」获取可用模型，或手动添加模型 ID',
+                  'Fetch models or add a model ID manually'
+                )
+              : tx('没有匹配的模型', 'No matching models')}
           </div>
         </div>
       ) : (
@@ -871,12 +875,8 @@ export const ModelManageView = ({
                     className={clsx(styles.circleBtn, model.enabled && styles.circleBtnActive)}
                     aria-label={
                       model.enabled
-                        ? zh
-                          ? `停用 ${model.id}`
-                          : `Disable ${model.id}`
-                        : zh
-                          ? `启用 ${model.id}`
-                          : `Enable ${model.id}`
+                        ? tx('停用 {id}', 'Disable {id}', { id: model.id })
+                        : tx('启用 {id}', 'Enable {id}', { id: model.id })
                     }
                     aria-pressed={model.enabled}
                     onClick={() => toggleProviderModel(provider.id, model.id)}
@@ -898,12 +898,12 @@ export const ModelManageView = ({
           setManualOpen(true)
         }}
       >
-        {zh ? '+ 手动添加模型 ID' : '+ Add model ID manually'}
+        {tx('+ 手动添加模型 ID', '+ Add model ID manually')}
       </button>
 
       {manualOpen ? (
         <Modal
-          title={zh ? '手动添加模型 ID' : 'Add model ID'}
+          title={tx('手动添加模型 ID', 'Add model ID')}
           closable
           className={styles.modalDialog}
           onClose={() => setManualOpen(false)}
@@ -913,7 +913,7 @@ export const ModelManageView = ({
             onSubmit={handleManualSubmit}
           >
             <label className={styles.field}>
-              <span className={styles.fieldLabel}>{zh ? '模型 ID' : 'Model ID'}</span>
+              <span className={styles.fieldLabel}>{tx('模型 ID', 'Model ID')}</span>
               <input
                 className={styles.input}
                 autoFocus
@@ -928,17 +928,17 @@ export const ModelManageView = ({
               />
             </label>
             <label className={styles.field}>
-              <span className={styles.fieldLabel}>{zh ? '展示名（可选）' : 'Display name (optional)'}</span>
+              <span className={styles.fieldLabel}>{tx('展示名（可选）', 'Display name (optional)')}</span>
               <input
                 className={styles.input}
                 value={manualLabel}
-                placeholder={zh ? '留空使用模型 ID' : 'Defaults to model ID'}
+                placeholder={tx('留空使用模型 ID', 'Defaults to model ID')}
                 onChange={(event) => setManualLabel(event.target.value)}
               />
             </label>
             <label className={styles.field}>
               <span className={styles.fieldLabel}>
-                {zh ? '上下文窗口 token（可选）' : 'Context window tokens (optional)'}
+                {tx('上下文窗口 token（可选）', 'Context window tokens (optional)')}
               </span>
               <input
                 className={styles.input}
@@ -946,7 +946,7 @@ export const ModelManageView = ({
                 min={1024}
                 step={1024}
                 value={manualWindow}
-                placeholder={zh ? '留空沿用默认估算' : 'Use default estimate if blank'}
+                placeholder={tx('留空沿用默认估算', 'Use default estimate if blank')}
                 onChange={(event) => {
                   setManualWindow(event.target.value)
                   setManualError('')
@@ -964,10 +964,10 @@ export const ModelManageView = ({
                 className={styles.secondaryButton}
                 onClick={() => setManualOpen(false)}
               >
-                {zh ? '取消' : 'Cancel'}
+                {tx('取消', 'Cancel')}
               </button>
               <button type="submit" className={styles.primaryButton}>
-                {zh ? '添加并启用' : 'Add & enable'}
+                {tx('添加并启用', 'Add & enable')}
               </button>
             </div>
           </form>
@@ -1026,10 +1026,10 @@ export const ModelServicesSettings = () => {
 }
 
 export const ModelServicesDialog = ({ onClose }: { onClose: () => void }) => {
-  const zh = useIsZh()
+  const tx = useText()
   return (
     <Modal
-      title={zh ? '模型服务' : 'Model services'}
+      title={tx('模型服务', 'Model services')}
       closable
       className={styles.servicesDialog}
       onClose={onClose}

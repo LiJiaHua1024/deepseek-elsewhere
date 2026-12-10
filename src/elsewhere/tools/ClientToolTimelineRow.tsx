@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { IconBrowseOutline16, IconSearchOutline16 } from '../../components/base/icons.js'
 import { getSiteName, type ClientToolStep } from '../../services/chat/view.js'
-import { useIsZh } from '../text.js'
+import { useText } from '../text.js'
 import { openToolDetail } from './toolDetailState.js'
 import styles from './ClientToolTimelineRow.module.css'
 
@@ -57,7 +57,7 @@ export const ClientToolTimelineRow = ({
   step: ClientToolStep
   isLast: boolean
 }) => {
-  const zh = useIsZh()
+  const tx = useText()
   const { block } = step
   const running = block.status === 'running' || block.status === 'awaiting_confirmation'
   const failed = block.status === 'error'
@@ -69,7 +69,7 @@ export const ClientToolTimelineRow = ({
           <span className={styles.dotInner} />
         </span>
         <div className={styles.staticRow}>
-          {zh ? '已停止重复调用' : 'Stopped repeated calls'}
+          {tx('已停止重复调用', 'Stopped repeated calls')}
         </div>
       </div>
     )
@@ -83,79 +83,88 @@ export const ClientToolTimelineRow = ({
   let fetchLabel = ''
 
   if (block.name === 'web_search') {
-    title = zh ? '搜索网页' : 'Web search'
+    title = tx('搜索网页', 'Web search')
     icon = <IconSearchOutline16 />
     if (block.meta?.kind === 'search') {
       queryLabels = block.meta.queries
       const count = block.meta.results.length
       if (block.status === 'done') {
-        suffix = zh ? ` · ${count} 条结果` : ` · ${count} ${count === 1 ? 'result' : 'results'}`
+        suffix = tx(
+          ' · {count} 条结果',
+          ` · {count} ${count === 1 ? 'result' : 'results'}`,
+          { count }
+        )
       }
     } else if (typeof block.input.query === 'string' && block.input.query.trim()) {
       queryLabels = [block.input.query.trim()]
     }
     if (failed) {
-      suffix = zh ? ' · 搜索失败' : ' · Failed'
+      suffix = tx(' · 搜索失败', ' · Failed')
       suffixError = true
     } else if (block.status === 'stopped') {
-      suffix = zh ? ' · 已停止' : ' · Stopped'
+      suffix = tx(' · 已停止', ' · Stopped')
     }
   } else if (block.name === 'web_fetch') {
-    title = zh ? '读取网页' : 'Read page'
+    title = tx('读取网页', 'Read page')
     icon = <IconBrowseOutline16 />
     fetchLabel = getFetchDisplayLabel(step)
     if (failed) {
-      suffix = zh ? ' · 读取失败' : ' · Failed'
+      suffix = tx(' · 读取失败', ' · Failed')
       suffixError = true
     } else if (block.status === 'stopped') {
-      suffix = zh ? ' · 已停止' : ' · Stopped'
+      suffix = tx(' · 已停止', ' · Stopped')
     } else if (block.meta?.kind === 'fetch' && block.meta.truncated) {
-      suffix = zh ? ' · 已截断' : ' · Truncated'
+      suffix = tx(' · 已截断', ' · Truncated')
     }
   } else if (block.name === 'run_python') {
-    title = zh ? '运行 Python' : 'Run Python'
+    title = tx('运行 Python', 'Run Python')
     icon = <IconCodeOutline16 />
     if (failed) {
-      suffix = zh ? ' · 运行失败' : ' · Failed'
+      suffix = tx(' · 运行失败', ' · Failed')
       suffixError = true
     } else if (block.status === 'stopped') {
-      suffix = zh ? ' · 已停止' : ' · Stopped'
+      suffix = tx(' · 已停止', ' · Stopped')
     } else if (block.meta?.kind === 'python') {
       const parts: string[] = []
       if (block.meta.images && block.meta.images.length > 0) {
         const count = block.meta.images.length
-        parts.push(zh ? `已生成 ${count} 张图` : `${count} ${count === 1 ? 'chart' : 'charts'}`)
+        parts.push(
+          tx('已生成 {count} 张图', `{count} ${count === 1 ? 'chart' : 'charts'}`, { count })
+        )
       }
       if (block.meta.truncated) {
-        parts.push(zh ? '已截断' : 'Truncated')
+        parts.push(tx('已截断', 'Truncated'))
       }
       if (parts.length > 0) {
         suffix = ` · ${parts.join(' · ')}`
       }
     }
   } else if (block.name === 'search_history') {
-    title = zh ? '搜索历史对话' : 'Search history'
+    title = tx('搜索历史对话', 'Search history')
     icon = <IconSearchOutline16 />
     if (block.meta?.kind === 'history') {
       if (block.meta.query) {
         queryLabels = [block.meta.query]
       }
       if (block.status === 'done') {
-        suffix = zh
-          ? ` · ${block.meta.count} 条结果`
-          : ` · ${block.meta.count} ${block.meta.count === 1 ? 'result' : 'results'}`
+        const count = block.meta.count
+        suffix = tx(
+          ' · {count} 条结果',
+          ` · {count} ${count === 1 ? 'result' : 'results'}`,
+          { count }
+        )
         if (block.meta.truncated) {
-          suffix += zh ? ' · 已截断' : ' · Truncated'
+          suffix += tx(' · 已截断', ' · Truncated')
         }
       }
     } else if (typeof block.input.query === 'string' && block.input.query.trim()) {
       queryLabels = [block.input.query.trim()]
     }
     if (failed) {
-      suffix = zh ? ' · 搜索失败' : ' · Failed'
+      suffix = tx(' · 搜索失败', ' · Failed')
       suffixError = true
     } else if (block.status === 'stopped') {
-      suffix = zh ? ' · 已停止' : ' · Stopped'
+      suffix = tx(' · 已停止', ' · Stopped')
     }
   } else if (
     block.name === 'memory_read' ||
@@ -168,48 +177,52 @@ export const ClientToolTimelineRow = ({
     const noteLabel = rawPath.replace(/.md$/i, '').split('/').at(-1) ?? rawPath
     icon = <IconBookOutline16 />
     if (block.name === 'memory_read') {
-      title = (zh ? '读取记忆' : 'Read memory') + (noteLabel ? ' · ' + noteLabel : '')
+      title = tx('读取记忆', 'Read memory') + (noteLabel ? ` · ${noteLabel}` : '')
     } else if (block.name === 'memory_write') {
-      title = (zh ? '更新记忆' : 'Update memory') + (noteLabel ? ' · ' + noteLabel : '')
+      title = tx('更新记忆', 'Update memory') + (noteLabel ? ` · ${noteLabel}` : '')
     } else {
-      title = zh ? '检索记忆' : 'Search memory'
+      title = tx('检索记忆', 'Search memory')
       const query = memoryMeta?.query ?? (typeof block.input.query === 'string' ? block.input.query : '')
       if (query.trim()) {
         queryLabels = [query.trim()]
       }
       if (block.status === 'done' && memoryMeta?.resultCount !== undefined) {
         const count = memoryMeta.resultCount
-        suffix = zh ? ' · ' + count + ' 条结果' : ' · ' + count + (count === 1 ? ' result' : ' results')
+        suffix = tx(
+          ' · {count} 条结果',
+          ` · {count} ${count === 1 ? 'result' : 'results'}`,
+          { count }
+        )
       }
     }
     if (failed) {
-      suffix = zh ? ' · 失败' : ' · Failed'
+      suffix = tx(' · 失败', ' · Failed')
       suffixError = true
     } else if (block.status === 'stopped') {
-      suffix = zh ? ' · 已停止' : ' · Stopped'
+      suffix = tx(' · 已停止', ' · Stopped')
     } else if (block.status === 'awaiting_confirmation') {
-      suffix = zh ? ' · 等待确认' : ' · Awaiting confirmation'
+      suffix = tx(' · 等待确认', ' · Awaiting confirmation')
     }
   } else {
     const toolLabel = block.displayName ?? block.name
     title = block.serverName ? `${block.serverName} · ${toolLabel}` : toolLabel
     icon = <IconToolOutline16 />
     if (block.status === 'awaiting_confirmation') {
-      suffix = zh ? ' · 等待确认' : ' · Awaiting confirmation'
+      suffix = tx(' · 等待确认', ' · Awaiting confirmation')
     } else if (block.status === 'denied') {
-      suffix = zh ? ' · 已拒绝' : ' · Denied'
+      suffix = tx(' · 已拒绝', ' · Denied')
     } else if (failed) {
-      suffix = zh ? ' · 失败' : ' · Failed'
+      suffix = tx(' · 失败', ' · Failed')
       suffixError = true
     } else if (block.status === 'stopped') {
-      suffix = zh ? ' · 已停止' : ' · Stopped'
+      suffix = tx(' · 已停止', ' · Stopped')
     } else if (block.meta?.kind === 'generic') {
       const parts: string[] = []
       if (block.meta.summary) {
         parts.push(block.meta.summary)
       }
       if (block.meta.truncated) {
-        parts.push(zh ? '已截断' : 'Truncated')
+        parts.push(tx('已截断', 'Truncated'))
       }
       if (parts.length > 0) {
         suffix = ` · ${parts.join(' · ')}`

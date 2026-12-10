@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { saveAndroidHistory } from '../../app/android.js'
 import { useChatStore } from '../../services/chat/store.js'
 import { useSettings } from '../../services/settings.js'
-import { useIsZh } from '../text.js'
+import { useElsewhereLocale, useText, type TextPicker } from '../text.js'
 import { exportMemoryArchive, parseMemoryArchiveBytes, planMemoryArchiveMerge } from './archive.js'
 import { applyDreamProposals, listUndreamedSessions, runDreaming } from './dreaming.js'
 import type { DreamSessionCandidate } from './dreaming.js'
@@ -38,8 +38,8 @@ type Status =
   | { kind: 'ok'; message: string }
   | { kind: 'error'; message: string }
 
-const formatTime = (time: number, zh: boolean) =>
-  new Intl.DateTimeFormat(zh ? 'zh-CN' : 'en-US', {
+const formatTime = (time: number, locale: string) =>
+  new Intl.DateTimeFormat(locale, {
     month: 'numeric',
     day: 'numeric',
     hour: '2-digit',
@@ -93,7 +93,8 @@ export const MemoryHomeView = ({
   onOpenDream: () => void
   onOpenSync: () => void
 }) => {
-  const zh = useIsZh()
+  const tx = useText()
+  const locale = useElsewhereLocale()
   const ready = useMemoryStore((state) => state.ready)
   const enabled = useMemoryStore((state) => state.config.enabled)
   const syncMode = useMemoryStore((state) => state.config.syncMode)
@@ -141,75 +142,64 @@ export const MemoryHomeView = ({
     <div className={clsx(styles.container, variant === 'android' && styles.androidContainer)}>
       <div className={styles.heroCard}>
         <div className={styles.heroText}>
-          <div className={styles.heroTitle}>{zh ? '启用记忆' : 'Enable memory'}</div>
+          <div className={styles.heroTitle}>{tx('启用记忆', 'Enable memory')}</div>
           <div className={styles.heroDesc}>
-            {zh
-              ? 'AI 可以在对话中按需读取和更新这些笔记；默认关闭。'
-              : 'AI can read and update these notes when needed; off by default.'}
+            {tx(
+              'AI 可以在对话中按需读取和更新这些笔记；默认关闭。',
+              'AI can read and update these notes when needed; off by default.'
+            )}
           </div>
         </div>
         <SettingsSwitch
           checked={enabled}
-          label={zh ? '启用记忆' : 'Enable memory'}
+          label={tx('启用记忆', 'Enable memory')}
           onToggle={() => updateMemoryConfig({ enabled: !enabled })}
         />
       </div>
 
       <div className={styles.actionCard}>
         <button type="button" className={styles.actionRow} onClick={onOpenDream}>
-          <span>{zh ? '整理记忆' : 'Organize memory'}</span>
+          <span>{tx('整理记忆', 'Organize memory')}</span>
           <span className={styles.actionMeta}>
             {pendingCount === null
-              ? zh
-                ? '检查中'
-                : 'Checking'
+              ? tx('检查中', 'Checking')
               : pendingCount > 0
-                ? zh
-                  ? `${pendingCount} 个新对话`
-                  : `${pendingCount} new chats`
-                : zh
-                  ? '已是最新'
-                  : 'Up to date'}
+                ? tx('{count} 个新对话', '{count} new chats', { count: pendingCount })
+                : tx('已是最新', 'Up to date')}
             <span aria-hidden="true"> ›</span>
           </span>
         </button>
         <button type="button" className={styles.actionRow} onClick={onOpenSync}>
-          <span>{zh ? '同步与备份' : 'Sync & backup'}</span>
+          <span>{tx('同步与备份', 'Sync & backup')}</span>
           <span className={styles.actionMeta}>
             {syncMode === 'github'
               ? lastSyncStatus === 'conflict'
-                ? zh
-                  ? '有冲突'
-                  : 'Conflicts'
-                : zh
-                  ? 'GitHub'
-                  : 'GitHub'
-              : zh
-                ? '仅本地'
-                : 'Local only'}
+                ? tx('有冲突', 'Conflicts')
+                : 'GitHub'
+              : tx('仅本地', 'Local only')}
             <span aria-hidden="true"> ›</span>
           </span>
         </button>
       </div>
 
       <div className={styles.sectionHeader}>
-        <span>{zh ? '记忆文件' : 'Memory notes'}</span>
+        <span>{tx('记忆文件', 'Memory notes')}</span>
         <button type="button" className={styles.smallPrimary} onClick={onCreateNote}>
-          {zh ? '+ 新建' : '+ New'}
+          {tx('+ 新建', '+ New')}
         </button>
       </div>
       <input
         type="search"
         className={styles.searchInput}
         value={query}
-        placeholder={zh ? '搜索记忆' : 'Search memory'}
+        placeholder={tx('搜索记忆', 'Search memory')}
         onChange={(event) => setQuery(event.target.value)}
       />
       {!ready ? (
-        <div className={styles.emptyCard}>{zh ? '正在读取…' : 'Loading…'}</div>
+        <div className={styles.emptyCard}>{tx('正在读取…', 'Loading…')}</div>
       ) : filtered.length === 0 ? (
         <div className={styles.emptyCard}>
-          {zh ? '还没有匹配的记忆笔记' : 'No matching memory notes'}
+          {tx('还没有匹配的记忆笔记', 'No matching memory notes')}
         </div>
       ) : (
         <div className={styles.noteList}>
@@ -223,11 +213,11 @@ export const MemoryHomeView = ({
               <span className={styles.noteTop}>
                 <span className={styles.noteName}>{stripMarkdownExtension(note.path)}</span>
                 {note.path === 'MEMORY.md' ? (
-                  <span className={styles.indexBadge}>{zh ? '主索引' : 'Index'}</span>
+                  <span className={styles.indexBadge}>{tx('主索引', 'Index')}</span>
                 ) : null}
               </span>
               <span className={styles.notePreview}>{notePreview(note.content) || '—'}</span>
-              <span className={styles.noteTime}>{formatTime(note.updatedAt, zh)}</span>
+              <span className={styles.noteTime}>{formatTime(note.updatedAt, locale)}</span>
             </button>
           ))}
         </div>
@@ -341,7 +331,7 @@ export const MemoryNoteEditorView = ({
   onDeleted: () => void
   onPathChange?: (path: string) => void
 }) => {
-  const zh = useIsZh()
+  const tx = useText()
   const notes = useMemoryStore((state) => state.notes)
   const normalizedInitial = initialPath ? normalizeMemoryPath(initialPath) : null
   const existing = normalizedInitial ? notes[normalizedInitial] : undefined
@@ -388,18 +378,18 @@ export const MemoryNoteEditorView = ({
 
   const save = async () => {
     if (!normalized) {
-      setStatus({ kind: 'error', message: zh ? '路径无效' : 'Invalid path' })
+      setStatus({ kind: 'error', message: tx('路径无效', 'Invalid path') })
       return
     }
-    setStatus({ kind: 'busy', message: zh ? '正在保存…' : 'Saving…' })
+    setStatus({ kind: 'busy', message: tx('正在保存…', 'Saving…') })
     const saved = await saveMemoryNote(normalized, content)
     if (!saved) {
-      setStatus({ kind: 'error', message: zh ? '路径无效' : 'Invalid path' })
+      setStatus({ kind: 'error', message: tx('路径无效', 'Invalid path') })
       return
     }
     setPath(saved.path)
     onPathChange?.(saved.path)
-    setStatus({ kind: 'ok', message: zh ? '已保存' : 'Saved' })
+    setStatus({ kind: 'ok', message: tx('已保存', 'Saved') })
   }
 
   const remove = async () => {
@@ -412,7 +402,7 @@ export const MemoryNoteEditorView = ({
     if (removed) {
       onDeleted()
     } else {
-      setStatus({ kind: 'error', message: zh ? '无法删除这篇笔记' : 'Unable to delete this note' })
+      setStatus({ kind: 'error', message: tx('无法删除这篇笔记', 'Unable to delete this note') })
     }
   }
 
@@ -421,14 +411,14 @@ export const MemoryNoteEditorView = ({
       {variant === 'web' ? (
         <div className={styles.editorTopbar}>
           <button type="button" className={styles.backButton} onClick={onBack}>
-            ‹ {zh ? '返回' : 'Back'}
+            ‹ {tx('返回', 'Back')}
           </button>
-          <span className={styles.editorPathTitle}>{normalized ?? (zh ? '新建笔记' : 'New note')}</span>
+          <span className={styles.editorPathTitle}>{normalized ?? tx('新建笔记', 'New note')}</span>
         </div>
       ) : null}
       <div className={styles.editorCard}>
         <label className={styles.fieldLabel}>
-          {zh ? '文件路径' : 'File path'}
+          {tx('文件路径', 'File path')}
           <input
             className={styles.input}
             value={path}
@@ -453,7 +443,7 @@ export const MemoryNoteEditorView = ({
               disabled={deleting}
               onClick={() => void remove()}
             >
-              {zh ? '删除此笔记' : 'Delete note'}
+              {tx('删除此笔记', 'Delete note')}
             </button>
           ) : null}
           <button
@@ -462,13 +452,13 @@ export const MemoryNoteEditorView = ({
             disabled={!canSave || status.kind === 'busy'}
             onClick={() => void save()}
           >
-            {status.kind === 'busy' ? (zh ? '保存中' : 'Saving') : zh ? '保存' : 'Save'}
+            {status.kind === 'busy' ? tx('保存中', 'Saving') : tx('保存', 'Save')}
           </button>
         </div>
         <StatusText status={status} />
       </div>
       <div className={styles.sectionHeader}>
-        <span>{zh ? '预览' : 'Preview'}</span>
+        <span>{tx('预览', 'Preview')}</span>
       </div>
       <MemoryMarkdownPreview
         content={content}
@@ -497,7 +487,7 @@ const proposalKind = (
   return Object.hasOwn(notes, proposal.file) ? 'existing' : 'new'
 }
 
-const ProposalDiff = ({ proposal, zh }: { proposal: MemoryDreamProposal; zh: boolean }) => (
+const ProposalDiff = ({ proposal, tx }: { proposal: MemoryDreamProposal; tx: TextPicker }) => (
   <div className={styles.diffBox}>
     {proposal.oldText ? <div className={styles.diffOld}>- {proposal.oldText}</div> : null}
     {proposal.newText ? (
@@ -506,14 +496,14 @@ const ProposalDiff = ({ proposal, zh }: { proposal: MemoryDreamProposal; zh: boo
       </div>
     ) : null}
     {!proposal.oldText && !proposal.newText ? (
-      <div className={styles.diffOld}>{zh ? '删除匹配内容' : 'Remove matched content'}</div>
+      <div className={styles.diffOld}>{tx('删除匹配内容', 'Remove matched content')}</div>
     ) : null}
     <div className={styles.proposalReason}>{proposal.reason}</div>
   </div>
 )
 
 export const MemoryDreamView = ({ variant }: { variant: Variant }) => {
-  const zh = useIsZh()
+  const tx = useText()
   const notes = useMemoryStore((state) => state.notes)
   const model = useSettings((state) => state.chatConfig.model || 'deepseek-flash')
   const [stage, setStage] = useState<DreamStage>({ kind: 'idle' })
@@ -577,9 +567,9 @@ export const MemoryDreamView = ({ variant }: { variant: Variant }) => {
 
   const groups = (proposals: MemoryDreamProposal[]) => {
     const order: Array<{ kind: 'new' | 'existing' | 'deleted'; label: string }> = [
-      { kind: 'new', label: zh ? '新增笔记' : 'New notes' },
-      { kind: 'existing', label: zh ? '更新现有笔记' : 'Existing notes' },
-      { kind: 'deleted', label: zh ? '删除内容' : 'Removed content' },
+      { kind: 'new', label: tx('新增笔记', 'New notes') },
+      { kind: 'existing', label: tx('更新现有笔记', 'Existing notes') },
+      { kind: 'deleted', label: tx('删除内容', 'Removed content') },
     ]
     return order
       .map((group) => ({
@@ -594,37 +584,38 @@ export const MemoryDreamView = ({ variant }: { variant: Variant }) => {
   return (
     <div className={clsx(styles.container, variant === 'android' && styles.androidContainer)}>
       <div className={styles.modelHint}>
-        {zh ? '使用当前聊天模型' : 'Using current chat model'} · {model}
+        {tx('使用当前聊天模型', 'Using current chat model')} · {model}
       </div>
       {stage.kind === 'idle' || stage.kind === 'confirm' ? (
         <div className={styles.cardPadded}>
           <div className={styles.cardTitle}>
             {candidates.length > 0
-              ? zh
-                ? `有 ${candidates.length} 个新对话待整理`
-                : `${candidates.length} new chats to review`
-              : zh
-                ? '没有待整理的新对话'
-                : 'No new chats to organize'}
+              ? tx('有 {count} 个新对话待整理', '{count} new chats to review', {
+                  count: candidates.length,
+                })
+              : tx('没有待整理的新对话', 'No new chats to organize')}
           </div>
           <p className={styles.cardDesc}>
-            {zh
-              ? '将回顾近期对话，提炼长期记忆、合并重复项并清理过时条目；结果会在写入前供你审核。'
-              : 'Recent chats will be reviewed for durable memory, duplicates, and outdated items. You review everything before it is written.'}
+            {tx(
+              '将回顾近期对话，提炼长期记忆、合并重复项并清理过时条目；结果会在写入前供你审核。',
+              'Recent chats will be reviewed for durable memory, duplicates, and outdated items. You review everything before it is written.'
+            )}
           </p>
           {stage.kind === 'confirm' ? (
             <div className={styles.confirmBox}>
               <div>
-                {zh
-                  ? `将使用当前模型 ${model} 和对应 API 额度生成整理建议。继续吗？`
-                  : `Use the current model ${model} and its API quota to generate proposals?`}
+                {tx(
+                  '将使用当前模型 {model} 和对应 API 额度生成整理建议。继续吗？',
+                  'Use the current model {model} and its API quota to generate proposals?',
+                  { model }
+                )}
               </div>
               <div className={styles.confirmActions}>
                 <button type="button" className={styles.secondaryButton} onClick={() => setStage({ kind: 'idle' })}>
-                  {zh ? '取消' : 'Cancel'}
+                  {tx('取消', 'Cancel')}
                 </button>
                 <button type="button" className={styles.primaryButton} onClick={begin}>
-                  {zh ? '继续' : 'Continue'}
+                  {tx('继续', 'Continue')}
                 </button>
               </div>
             </div>
@@ -635,30 +626,32 @@ export const MemoryDreamView = ({ variant }: { variant: Variant }) => {
               disabled={candidates.length === 0}
               onClick={() => setStage({ kind: 'confirm' })}
             >
-              {zh ? '开始整理' : 'Start organizing'}
+              {tx('开始整理', 'Start organizing')}
             </button>
           )}
         </div>
       ) : null}
 
       {stage.kind === 'loading' ? (
-        <div className={styles.emptyCard}>{zh ? '正在生成整理建议…' : 'Generating proposals…'}</div>
+        <div className={styles.emptyCard}>{tx('正在生成整理建议…', 'Generating proposals…')}</div>
       ) : null}
       {stage.kind === 'error' ? (
         <div className={styles.cardPadded}>
           <div className={styles.statusError}>{stage.message}</div>
           <button type="button" className={styles.secondaryButton} onClick={() => setStage({ kind: 'idle' })}>
-            {zh ? '返回' : 'Back'}
+            {tx('返回', 'Back')}
           </button>
         </div>
       ) : null}
       {stage.kind === 'applied' ? (
         <div className={clsx(styles.cardPadded, styles.completionCard)}>
           <div className={styles.completionStatus}>
-            {zh ? `已应用 ${stage.count} 处记忆更新` : `Applied ${stage.count} memory updates`}
+            {tx('已应用 {count} 处记忆更新', 'Applied {count} memory updates', {
+              count: stage.count,
+            })}
           </div>
           <button type="button" className={styles.secondaryButton} onClick={() => setStage({ kind: 'idle' })}>
-            {zh ? '完成' : 'Done'}
+            {tx('完成', 'Done')}
           </button>
         </div>
       ) : null}
@@ -667,17 +660,19 @@ export const MemoryDreamView = ({ variant }: { variant: Variant }) => {
         <>
           <div className={styles.reviewHeader}>
             <span>
-              {zh
-                ? `回顾 ${stage.candidates.length} 个对话 · 建议 ${stage.proposals.length} 处更新`
-                : `Reviewed ${stage.candidates.length} chats · ${stage.proposals.length} proposals`}
+              {tx(
+                '回顾 {chats} 个对话 · 建议 {proposals} 处更新',
+                'Reviewed {chats} chats · {proposals} proposals',
+                { chats: stage.candidates.length, proposals: stage.proposals.length }
+              )}
             </span>
             <button type="button" className={styles.linkButton} onClick={() => setStage({ kind: 'confirm' })}>
-              {zh ? '重新整理' : 'Retry'}
+              {tx('重新整理', 'Retry')}
             </button>
           </div>
           {stage.proposals.length === 0 ? (
             <div className={styles.emptyCard}>
-              {zh ? '没有需要写入的长期记忆' : 'No durable memory changes proposed'}
+              {tx('没有需要写入的长期记忆', 'No durable memory changes proposed')}
             </div>
           ) : (
             groups(stage.proposals).map((group) => (
@@ -697,7 +692,7 @@ export const MemoryDreamView = ({ variant }: { variant: Variant }) => {
                         <span className={styles.proposalFile}>{proposal.file}</span>
                         <span className={clsx(styles.checkbox, selected && styles.checkboxOn)}>✓</span>
                       </span>
-                      <ProposalDiff proposal={proposal} zh={zh} />
+                      <ProposalDiff proposal={proposal} tx={tx} />
                     </button>
                   )
                 })}
@@ -706,7 +701,7 @@ export const MemoryDreamView = ({ variant }: { variant: Variant }) => {
           )}
           <div className={styles.bottomActions}>
             <button type="button" className={styles.secondaryButton} onClick={() => setStage({ kind: 'idle' })}>
-              {zh ? '取消' : 'Cancel'}
+              {tx('取消', 'Cancel')}
             </button>
             <button
               type="button"
@@ -715,12 +710,10 @@ export const MemoryDreamView = ({ variant }: { variant: Variant }) => {
               onClick={() => void applySelected(stage)}
             >
               {applying
-                ? zh
-                  ? '应用中'
-                  : 'Applying'
-                : zh
-                  ? `应用（${stage.proposals.filter((_, index) => checked[index]).length}）`
-                  : `Apply (${stage.proposals.filter((_, index) => checked[index]).length})`}
+                ? tx('应用中', 'Applying')
+                : tx('应用（{count}）', 'Apply ({count})', {
+                    count: stage.proposals.filter((_, index) => checked[index]).length,
+                  })}
             </button>
           </div>
         </>
@@ -730,7 +723,7 @@ export const MemoryDreamView = ({ variant }: { variant: Variant }) => {
 }
 
 export const MemorySyncView = ({ variant }: { variant: Variant }) => {
-  const zh = useIsZh()
+  const tx = useText()
   const config = useMemoryStore((state) => state.config)
   const notes = useMemoryStore((state) => state.notes)
   const [token, setToken] = useState(() => getMemorySecret())
@@ -748,14 +741,17 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
   }
 
   const runTest = async () => {
-    setStatus({ kind: 'busy', message: zh ? '正在测试连接…' : 'Testing connection…' })
+    setStatus({ kind: 'busy', message: tx('正在测试连接…', 'Testing connection…') })
     try {
       const name = await testGithubConnection(performHttpRequest, {
         repo: config.githubRepo,
         branch: config.githubBranch,
         token,
       })
-      setStatus({ kind: 'ok', message: zh ? `连接正常：${name}` : `Connected: ${name}` })
+      setStatus({
+        kind: 'ok',
+        message: tx('连接正常：{name}', 'Connected: {name}', { name }),
+      })
     } catch (error) {
       setStatus({
         kind: 'error',
@@ -765,15 +761,19 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
   }
 
   const runSync = async () => {
-    setStatus({ kind: 'busy', message: zh ? '正在同步…' : 'Syncing…' })
+    setStatus({ kind: 'busy', message: tx('正在同步…', 'Syncing…') })
     try {
       const result = await runMemoryGithubSync({ transport: performHttpRequest })
       const parts = [
-        zh ? `上传 ${result.pushed}` : `${result.pushed} pushed`,
-        zh ? `拉取 ${result.pulled}` : `${result.pulled} pulled`,
+        tx('上传 {count}', '{count} pushed', { count: result.pushed }),
+        tx('拉取 {count}', '{count} pulled', { count: result.pulled }),
       ]
       if (result.conflicts.length > 0) {
-        parts.push(zh ? `${result.conflicts.length} 个冲突副本` : `${result.conflicts.length} conflict copies`)
+        parts.push(
+          tx('{count} 个冲突副本', '{count} conflict copies', {
+            count: result.conflicts.length,
+          })
+        )
       }
       setStatus({
         kind: result.conflicts.length > 0 ? 'error' : 'ok',
@@ -787,7 +787,7 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
   }
 
   const exportNotes = async () => {
-    setStatus({ kind: 'busy', message: zh ? '正在导出…' : 'Exporting…' })
+    setStatus({ kind: 'busy', message: tx('正在导出…', 'Exporting…') })
     try {
       const blob = await exportMemoryArchive(sortedMemoryNotes())
       const name = `elsewhere-memory-${formatLocalDate()}.zip`
@@ -795,7 +795,7 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
       if (!saved) {
         downloadBlob(name, blob)
       }
-      setStatus({ kind: 'ok', message: zh ? '已导出记忆压缩包' : 'Memory archive exported' })
+      setStatus({ kind: 'ok', message: tx('已导出记忆压缩包', 'Memory archive exported') })
     } catch (error) {
       setStatus({
         kind: 'error',
@@ -805,7 +805,7 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
   }
 
   const importNotes = async (file: File) => {
-    setStatus({ kind: 'busy', message: zh ? '正在导入…' : 'Importing…' })
+    setStatus({ kind: 'busy', message: tx('正在导入…', 'Importing…') })
     try {
       const bytes = new Uint8Array(await file.arrayBuffer())
       const parsed = parseMemoryArchiveBytes(bytes)
@@ -822,9 +822,15 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
       }
       setStatus({
         kind: 'ok',
-        message: zh
-          ? `已导入 ${parsed.entries.length} 篇笔记${parsed.ignored.length ? `，忽略 ${parsed.ignored.length} 个文件` : ''}`
-          : `Imported ${parsed.entries.length} notes${parsed.ignored.length ? `, ignored ${parsed.ignored.length} files` : ''}`,
+        message: parsed.ignored.length
+          ? tx(
+              '已导入 {imported} 篇笔记，忽略 {ignored} 个文件',
+              'Imported {imported} notes, ignored {ignored} files',
+              { imported: parsed.entries.length, ignored: parsed.ignored.length }
+            )
+          : tx('已导入 {imported} 篇笔记', 'Imported {imported} notes', {
+              imported: parsed.entries.length,
+            }),
       })
     } catch (error) {
       setStatus({
@@ -837,7 +843,7 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
   return (
     <div className={clsx(styles.container, variant === 'android' && styles.androidContainer)}>
       <div className={styles.cardPadded}>
-        <div className={styles.cardTitle}>{zh ? '同步方式' : 'Sync method'}</div>
+        <div className={styles.cardTitle}>{tx('同步方式', 'Sync method')}</div>
         <div className={clsx(styles.segmentedSmall, styles.syncModeControls)}>
           {(['local', 'github'] as const).map((mode) => (
             <button
@@ -846,14 +852,14 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
               className={clsx(styles.segmentButton, config.syncMode === mode && styles.segmentButtonOn)}
               onClick={() => updateMemoryConfig({ syncMode: mode })}
             >
-              {mode === 'local' ? (zh ? '仅本地' : 'Local only') : 'GitHub'}
+              {mode === 'local' ? tx('仅本地', 'Local only') : 'GitHub'}
             </button>
           ))}
         </div>
         {config.syncMode === 'github' ? (
           <div className={styles.githubForm}>
             <label className={styles.fieldLabel}>
-              {zh ? '仓库' : 'Repository'}
+              {tx('仓库', 'Repository')}
               <input
                 className={styles.input}
                 value={config.githubRepo}
@@ -865,7 +871,7 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
               />
             </label>
             <label className={styles.fieldLabel}>
-              {zh ? '分支' : 'Branch'}
+              {tx('分支', 'Branch')}
               <input
                 className={styles.input}
                 value={config.githubBranch}
@@ -898,7 +904,7 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
                 disabled={status.kind === 'busy'}
                 onClick={() => void runTest()}
               >
-                {zh ? '测试连接' : 'Test connection'}
+                {tx('测试连接', 'Test connection')}
               </button>
               <button
                 type="button"
@@ -906,7 +912,7 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
                 disabled={status.kind === 'busy'}
                 onClick={() => void runSync()}
               >
-                {zh ? '立即同步' : 'Sync now'}
+                {tx('立即同步', 'Sync now')}
               </button>
             </div>
           </div>
@@ -914,9 +920,9 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
       </div>
 
       <div className={styles.cardPadded}>
-        <div className={styles.cardTitle}>{zh ? '压缩包备份' : 'ZIP backup'}</div>
+        <div className={styles.cardTitle}>{tx('压缩包备份', 'ZIP backup')}</div>
         <div className={styles.zipModeSection}>
-          <div className={styles.zipModeLabel}>{zh ? '导入方式' : 'Import mode'}</div>
+          <div className={styles.zipModeLabel}>{tx('导入方式', 'Import mode')}</div>
           <div className={styles.segmentedSmall}>
             {(['merge', 'replace'] as const).map((mode) => (
               <button
@@ -925,7 +931,7 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
                 className={clsx(styles.segmentButton, importMode === mode && styles.segmentButtonOn)}
                 onClick={() => setImportMode(mode)}
               >
-                {mode === 'merge' ? (zh ? '合并导入' : 'Merge import') : zh ? '替换导入' : 'Replace import'}
+                {mode === 'merge' ? tx('合并导入', 'Merge import') : tx('替换导入', 'Replace import')}
               </button>
             ))}
           </div>
@@ -936,10 +942,10 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
             className={styles.secondaryButton}
             onClick={() => fileInputRef.current?.click()}
           >
-            {zh ? '导入记忆压缩包' : 'Import memory ZIP'}
+            {tx('导入记忆压缩包', 'Import memory ZIP')}
           </button>
           <button type="button" className={styles.primaryButton} onClick={() => void exportNotes()}>
-            {zh ? '导出记忆压缩包' : 'Export memory ZIP'}
+            {tx('导出记忆压缩包', 'Export memory ZIP')}
           </button>
         </div>
         <input

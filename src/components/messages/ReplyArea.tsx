@@ -38,7 +38,7 @@ import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js
 import { ClientToolTimelineRow } from '../../elsewhere/tools/ClientToolTimelineRow.js'
 import { getClientToolsAreaTitle } from '../../elsewhere/tools/timelineTitle.js'
 import clientToolStyles from '../../elsewhere/tools/ClientToolTimelineRow.module.css'
-import { useIsZh } from '../../elsewhere/text.js'
+import { useElsewhereLocale, useText } from '../../elsewhere/text.js'
 import { findScrollContainer, useStopFollowing } from './scrollContext.js'
 import styles from './ReplyArea.module.css'
 import './thinking.markdown.css'
@@ -81,7 +81,8 @@ export const ReplyArea = memo(function ReplyArea({
   onOpenChange?: (open: boolean) => void
 }) {
   useTranslate()
-  const zh = useIsZh()
+  const locale = useElsewhereLocale()
+  const tx = useText()
   const fold = useSettings((state) => state.foldThinking)
   const panelEntry = useSearchPanel((state) => state.entry)
   const [override, setOverride] = useState<boolean | undefined>(initialOpen)
@@ -122,7 +123,7 @@ export const ReplyArea = memo(function ReplyArea({
   const thinking = message.thinking ?? view.steps.some((step) => step.type === 'thinking')
   const previewActive = Boolean(!isStatic && android && thinking && !hasClientTools && titleActive)
   const title = hasClientTools
-    ? getClientToolsAreaTitle(view, streaming, Date.now(), hasResponse, zh)
+    ? getClientToolsAreaTitle(view, streaming, Date.now(), hasResponse, locale)
     : thinking
       ? getAreaTitle(view, streaming, Date.now(), hasResponse)
       : null
@@ -317,9 +318,11 @@ export const ReplyArea = memo(function ReplyArea({
         >
           <SiteThumbnails sources={view.searchResults} />
           <span>
-            {zh
-              ? `已浏览 ${view.searchResults.length} 个网页`
-              : `Browsed ${view.searchResults.length} ${view.searchResults.length === 1 ? 'page' : 'pages'}`}
+            {tx(
+              '已浏览 {count} 个网页',
+              view.searchResults.length === 1 ? 'Browsed {count} page' : 'Browsed {count} pages',
+              { count: view.searchResults.length }
+            )}
           </span>
           <span className={clientToolStyles.sourcePillChevron} aria-hidden="true">
             <IconChevronRightOutline14 />

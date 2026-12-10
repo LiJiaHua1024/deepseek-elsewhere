@@ -5,7 +5,7 @@ import { android } from '../../app/android.js'
 import { useAndroidBackInterception } from '../../app/useAndroidBackInterception.js'
 import { IconCloseOutline16 } from '../../components/base/icons.js'
 import type { AssistantMessage } from '../../services/chat/types.js'
-import { useIsZh } from '../text.js'
+import { useText } from '../text.js'
 import styles from './PythonCharts.module.css'
 
 const collectPythonImages = (message: AssistantMessage): string[] => {
@@ -31,7 +31,7 @@ const PythonImageLightbox = ({
   index: number
   onClose: () => void
 }) => {
-  const zh = useIsZh()
+  const tx = useText()
 
   useAndroidBackInterception(true)
 
@@ -50,7 +50,7 @@ const PythonImageLightbox = ({
       className={styles.lightbox}
       role="dialog"
       aria-modal="true"
-      aria-label={zh ? '查看图表' : 'View chart'}
+      aria-label={tx('查看图表', 'View chart')}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose()
@@ -64,13 +64,13 @@ const PythonImageLightbox = ({
             download={`chart-${index + 1}.png`}
             className={styles.actionButton}
           >
-            {zh ? '保存图片' : 'Save image'}
+            {tx('保存图片', 'Save image')}
           </a>
         ) : null}
         <button
           type="button"
           className={styles.closeButton}
-          aria-label={zh ? '关闭' : 'Close'}
+          aria-label={tx('关闭', 'Close')}
           onClick={onClose}
         >
           <IconCloseOutline16 />
@@ -78,7 +78,7 @@ const PythonImageLightbox = ({
       </div>
       <img
         src={src}
-        alt={zh ? `生成图表 ${index + 1}` : `Generated chart ${index + 1}`}
+        alt={tx('生成图表 {index}', 'Generated chart {index}', { index: index + 1 })}
         className={styles.previewImage}
       />
     </div>,
@@ -93,7 +93,7 @@ export const PythonImageGallery = ({
   images: string[]
   compact?: boolean
 }) => {
-  const zh = useIsZh()
+  const tx = useText()
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
 
   if (images.length === 0) {
@@ -110,12 +110,12 @@ export const PythonImageGallery = ({
             key={`${idx}-${src.length}`}
             type="button"
             className={styles.cardButton}
-            aria-label={zh ? `放大查看图表 ${idx + 1}` : `Zoom chart ${idx + 1}`}
+            aria-label={tx('放大查看图表 {index}', 'Zoom chart {index}', { index: idx + 1 })}
             onClick={() => setActiveIndex(idx)}
           >
             <img
               src={src}
-              alt={zh ? `生成图表 ${idx + 1}` : `Generated chart ${idx + 1}`}
+              alt={tx('生成图表 {index}', 'Generated chart {index}', { index: idx + 1 })}
               className={styles.image}
             />
           </button>

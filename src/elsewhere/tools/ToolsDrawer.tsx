@@ -21,7 +21,7 @@ import {
   togglePythonTool,
   usePyodideRuntime,
 } from '../python/runtimeState.js'
-import { useIsZh } from '../text.js'
+import { useText } from '../text.js'
 import { closeToolsDrawer, useToolsDrawer } from './toolsDrawerState.js'
 import { SettingsSwitch } from '../SettingsSwitch.js'
 import styles from './ToolsDrawer.module.css'
@@ -35,7 +35,7 @@ export const ToolsDrawer = () => {
 }
 
 const ToolsDrawerContent = () => {
-  const zh = useIsZh()
+  const tx = useText()
   const isMobile = useIsMobile()
   const bottomSheet = isMobile || Boolean(android)
   const { pythonEnabled, historySearchEnabled } = useBuiltinToolsConfig()
@@ -84,41 +84,41 @@ const ToolsDrawerContent = () => {
         className={clsx(styles.panel, bottomSheet && styles.sheet)}
         role="dialog"
         aria-modal="true"
-        aria-label={zh ? '工具' : 'Tools'}
+        aria-label={tx('工具', 'Tools')}
       >
         {bottomSheet ? <div className={styles.handle} aria-hidden="true" /> : null}
         <header className={styles.header}>
-          <h2 className={styles.title}>{zh ? '工具' : 'Tools'}</h2>
+          <h2 className={styles.title}>{tx('工具', 'Tools')}</h2>
           <button type="button" className={styles.doneButton} onClick={closeToolsDrawer}>
-            {zh ? '完成' : 'Done'}
+            {tx('完成', 'Done')}
           </button>
         </header>
 
         <div className={styles.group}>
-          <div className={styles.groupTitle}>{zh ? '内置工具' : 'Built-in tools'}</div>
+          <div className={styles.groupTitle}>{tx('内置工具', 'Built-in tools')}</div>
           <div className={styles.card}>
             <div className={styles.rowWrap}>
               <div className={styles.row}>
                 <div className={styles.rowText}>
-                  <div className={styles.rowLabel}>{zh ? 'Python 执行' : 'Python execution'}</div>
+                  <div className={styles.rowLabel}>{tx('Python 执行', 'Python execution')}</div>
                   {android ? (
                     pyodide.downloading ? (
                       <div className={styles.rowSubtitle}>
-                        {zh ? '正在准备运行环境…' : 'Preparing runtime...'}
+                        {tx('正在准备运行环境…', 'Preparing runtime...')}
                       </div>
                     ) : pyodide.error ? (
                       <div className={styles.errorText}>{pyodide.error}</div>
                     ) : pyodide.installed ? (
-                      <div className={styles.rowSubtitle}>{zh ? '已缓存' : 'Cached'}</div>
+                      <div className={styles.rowSubtitle}>{tx('已缓存', 'Cached')}</div>
                     ) : (
                       <div className={styles.rowSubtitle}>
-                        {zh ? '需下载约 6 MB' : 'Downloads ~6 MB'}
+                        {tx('需下载约 6 MB', 'Downloads ~6 MB')}
                       </div>
                     )
                   ) : null}
                 </div>
                 <SettingsSwitch
-                  label={zh ? 'Python 执行' : 'Python execution'}
+                  label={tx('Python 执行', 'Python execution')}
                   checked={pythonChecked}
                   onToggle={handleTogglePython}
                 />
@@ -134,7 +134,7 @@ const ToolsDrawerContent = () => {
                     className={styles.cancelDownload}
                     onClick={cancelPyodideDownload}
                   >
-                    {zh ? '取消' : 'Cancel'}
+                    {tx('取消', 'Cancel')}
                   </button>
                 </div>
               ) : null}
@@ -143,10 +143,10 @@ const ToolsDrawerContent = () => {
             <div className={styles.rowWrap}>
               <div className={styles.row}>
                 <div className={styles.rowText}>
-                  <div className={styles.rowLabel}>{zh ? '历史对话检索' : 'Search history'}</div>
+                  <div className={styles.rowLabel}>{tx('历史对话检索', 'Search history')}</div>
                 </div>
                 <SettingsSwitch
-                  label={zh ? '历史对话检索' : 'Search history'}
+                  label={tx('历史对话检索', 'Search history')}
                   checked={historySearchEnabled}
                   onToggle={() => setHistorySearchEnabled(!historySearchEnabled)}
                 />
@@ -157,7 +157,7 @@ const ToolsDrawerContent = () => {
 
         {servers.length > 0 ? (
           <div className={styles.group}>
-            <div className={styles.groupTitle}>{zh ? 'MCP 服务' : 'MCP servers'}</div>
+            <div className={styles.groupTitle}>{tx('MCP 服务', 'MCP servers')}</div>
             <div className={styles.card}>
               {servers.map((server) => {
                 const count = getEnabledMcpToolsCount(server)
@@ -167,9 +167,9 @@ const ToolsDrawerContent = () => {
                       <div className={styles.rowText}>
                         <div className={styles.rowLabel}>{server.name}</div>
                         <div className={styles.rowSubtitle}>
-                          {zh
-                            ? `${count} 个工具`
-                            : `${count} ${count === 1 ? 'tool' : 'tools'}`}
+                          {tx('{count} 个工具', `{count} ${count === 1 ? 'tool' : 'tools'}`, {
+                            count,
+                          })}
                         </div>
                       </div>
                       <SettingsSwitch
@@ -193,7 +193,7 @@ const ToolsDrawerContent = () => {
             openSettings('tools')
           }}
         >
-          <span>{zh ? '管理搜索与工具' : 'Manage search & tools'}</span>
+          <span>{tx('管理搜索与工具', 'Manage search & tools')}</span>
           <IconChevronRightOutline14 />
         </button>
       </section>

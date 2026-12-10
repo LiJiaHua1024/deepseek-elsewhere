@@ -18,7 +18,7 @@ import styles from './ChatInput.module.css'
 import { AttachmentModeSheet } from '../../elsewhere/attachments/AttachmentModeSheet.js'
 import { probeAttachment } from '../../elsewhere/attachments/probe.js'
 import { useElsewherePrefs } from '../../elsewhere/preferences.js'
-import { useIsZh } from '../../elsewhere/text.js'
+import { useText } from '../../elsewhere/text.js'
 import { useSettings } from '../../services/settings.js'
 
 const UPLOADING: UploadTask = { status: 'uploading' }
@@ -116,7 +116,7 @@ const AttachmentItem = ({
   onOpenMode?: () => void
 }) => {
   const t = useTranslate()
-  const zh = useIsZh()
+  const tx = useText()
   const task = useUploads((state) => state.tasks[item.id] ?? UPLOADING)
   const sliceLongImage = useElsewherePrefs((state) => state.sliceLongImage)
   const customPdfMode = useElsewherePrefs((state) => state.customPdfMode)
@@ -183,12 +183,10 @@ const AttachmentItem = ({
         {longImage ? (
           <span className={styles.sliceBadge}>
             {slicing
-              ? zh
-                ? `切 ${item.probe?.estimatedSlices ?? 0} 片`
-                : `${item.probe?.estimatedSlices ?? 0} slices`
-              : zh
-                ? '原图'
-                : 'Original'}
+              ? tx('切 {count} 片', '{count} slices', {
+                  count: item.probe?.estimatedSlices ?? 0,
+                })
+              : tx('原图', 'Original')}
           </span>
         ) : null}
         {status === 'uploading' ? <div className={styles.uploading} /> : null}
@@ -225,16 +223,12 @@ const AttachmentItem = ({
       : 'pdf_text')
   const pdfLabel = pdf
     ? effectivePdfMode === 'pdf_original'
-      ? zh
-        ? '按原件'
-        : 'Original'
+      ? tx('按原件', 'Original')
       : effectivePdfMode === 'pdf_images'
-        ? zh
-          ? `转 ${Math.min(item.probe?.pageCount ?? 12, 12)} 页图`
-          : `${Math.min(item.probe?.pageCount ?? 12, 12)} pages`
-        : zh
-          ? '提取文本'
-          : 'Text'
+        ? tx('转 {pages} 页图', '{pages} pages', {
+            pages: Math.min(item.probe?.pageCount ?? 12, 12),
+          })
+        : tx('提取文本', 'Text')
     : undefined
 
   return (

@@ -23,7 +23,7 @@ import {
 import { computeContextStats, formatTokenCount } from './contextStats.js'
 import { estimateSessionCost, formatCurrency } from './pricing.js'
 import { closeSessionStatus, useStatusSheet } from './statusSheetState.js'
-import { externalLinkProps, useIsZh } from './text.js'
+import { externalLinkProps, useElsewhereLocale, useText } from './text.js'
 import styles from './SessionStatusSheet.module.css'
 
 /** 当前对话状态底部浮层（移动端 Bottom Sheet / 桌面端轻量弹层）。 */
@@ -46,10 +46,10 @@ export const SessionStatusSheet = () => {
 }
 
 const SessionStatusContent = ({ sessionId }: { sessionId: string }) => {
-  const zh = useIsZh()
+  const tx = useText()
   const isMobile = useIsMobile()
   const bottomSheet = isMobile || Boolean(android)
-  const locale = useSettings((state) => state.locale)
+  const locale = useElsewhereLocale()
   const chatConfig = useSettings((state) => state.chatConfig)
   const apiKey = useSettings((state) => state.apiKey)
   const session = useChatStore((state) =>
@@ -103,26 +103,28 @@ const SessionStatusContent = ({ sessionId }: { sessionId: string }) => {
   const totalPercentBar = Math.min(100, stats.ratio * 100)
 
   const sourceLabel = customEndpoint
-    ? zh
-      ? `自定义端点 · ${CHAT_API_FORMATS[chatConfig.format]}`
-      : `Custom endpoint · ${CHAT_API_FORMATS[chatConfig.format]}`
-    : zh
-      ? 'DeepSeek 官方'
-      : 'DeepSeek Official'
+    ? tx('自定义端点 · {format}', 'Custom endpoint · {format}', {
+        format: CHAT_API_FORMATS[chatConfig.format],
+      })
+    : tx('DeepSeek 官方', 'DeepSeek Official')
 
   const lowBalance = isLowBalance(balanceSnapshot)
   const balanceText = balanceSnapshot ? formatBalanceCompact(balanceSnapshot) : null
 
   const renderStatusLine = () => {
     if (stats.checkpoint) {
-      const base = zh
-        ? `已自动摘要较早 ${stats.checkpoint.summarizedRounds} 轮，保留最近 ${stats.checkpoint.recentRounds} 轮原文`
-        : `Summarized ${stats.checkpoint.summarizedRounds} earlier ${stats.checkpoint.summarizedRounds === 1 ? 'turn' : 'turns'}, keeping ${stats.checkpoint.recentRounds} recent ${stats.checkpoint.recentRounds === 1 ? 'turn' : 'turns'}`
+      const summarizedRounds = stats.checkpoint.summarizedRounds
+      const recentRounds = stats.checkpoint.recentRounds
+      const base = tx(
+        '已自动摘要较早 {summarizedRounds} 轮，保留最近 {recentRounds} 轮原文',
+        `Summarized {summarizedRounds} earlier ${summarizedRounds === 1 ? 'turn' : 'turns'}, keeping {recentRounds} recent ${recentRounds === 1 ? 'turn' : 'turns'}`,
+        { summarizedRounds, recentRounds }
+      )
       if (stats.isWarning) {
         return (
           <p className={clsx(styles.statusHint, styles.warningText)}>
             {base}
-            {zh ? ' · 接近上限，继续发送将再次摘要' : ' · Near limit, will summarize again'}
+            {tx(' · 接近上限，继续发送将再次摘要', ' · Near limit, will summarize again')}
           </p>
         )
       }
@@ -131,15 +133,16 @@ const SessionStatusContent = ({ sessionId }: { sessionId: string }) => {
     if (stats.isWarning) {
       return (
         <p className={clsx(styles.statusHint, styles.warningText)}>
-          {zh
-            ? '接近上下文上限，继续发送将自动摘要较早轮次'
-            : 'Approaching context limit; earlier turns will be summarized automatically'}
+          {tx(
+            '接近上下文上限，继续发送将自动摘要较早轮次',
+            'Approaching context limit; earlier turns will be summarized automatically'
+          )}
         </p>
       )
     }
     return (
       <p className={styles.statusHint}>
-        {zh ? '上下文充裕，可继续正常对话' : 'Plenty of context space remaining'}
+        {tx('上下文充裕，可继续正常对话', 'Plenty of context space remaining')}
       </p>
     )
   }
@@ -151,7 +154,7 @@ const SessionStatusContent = ({ sessionId }: { sessionId: string }) => {
     const total = formatCurrency(cost.totalCost, cost.currency)
     if (cost.cacheSaved >= 0.005) {
       const saved = formatCurrency(cost.cacheSaved, cost.currency)
-      return zh ? `${total}（缓存省 ${saved}）` : `${total} (saved ${saved})`
+      return tx('{total}（缓存省 {saved}）', '{total} (saved {saved})', { total, saved })
     }
     return total
   }
@@ -169,18 +172,18 @@ const SessionStatusContent = ({ sessionId }: { sessionId: string }) => {
         className={clsx(styles.panel, bottomSheet && styles.sheet)}
         role="dialog"
         aria-modal="true"
-        aria-label={zh ? '当前对话状态' : 'Current conversation status'}
+        aria-label={tx('当前对话状态', 'Current conversation status')}
       >
         {bottomSheet ? <div className={styles.handle} aria-hidden="true" /> : null}
         <header className={styles.header}>
-          <h2 className={styles.title}>{zh ? '当前对话状态' : 'Conversation Status'}</h2>
+          <h2 className={styles.title}>{tx('当前对话状态', 'Conversation Status')}</h2>
           <div className={styles.headerRight}>
             <span className={styles.modelPill}>{stats.modelName}</span>
             {!bottomSheet ? (
               <button
                 type="button"
                 className={styles.closeButton}
-                aria-label={zh ? '关闭' : 'Close'}
+                aria-label={tx('关闭', 'Close')}
                 onClick={closeSessionStatus}
               >
                 <IconCloseOutline16 />
@@ -238,15 +241,15 @@ const SessionStatusContent = ({ sessionId }: { sessionId: string }) => {
             <div className={styles.legend}>
               <span className={styles.legendItem}>
                 <i className={styles.dotSummary} />
-                {zh
-                  ? `早期摘要 ${formatTokenCount(stats.summaryTokens)}`
-                  : `Summary ${formatTokenCount(stats.summaryTokens)}`}
+                {tx('早期摘要 {tokens}', 'Summary {tokens}', {
+                  tokens: formatTokenCount(stats.summaryTokens),
+                })}
               </span>
               <span className={styles.legendItem}>
                 <i className={clsx(styles.dotRecent, stats.isWarning && styles.dotWarning)} />
-                {zh
-                  ? `近期原文 ${formatTokenCount(stats.recentTokens)}`
-                  : `Recent ${formatTokenCount(stats.recentTokens)}`}
+                {tx('近期原文 {tokens}', 'Recent {tokens}', {
+                  tokens: formatTokenCount(stats.recentTokens),
+                })}
               </span>
             </div>
           ) : null}
@@ -261,7 +264,7 @@ const SessionStatusContent = ({ sessionId }: { sessionId: string }) => {
                 aria-expanded={summaryOpen}
                 onClick={() => setSummaryOpen((prev) => !prev)}
               >
-                <span>{zh ? '查看早期摘要' : 'View earlier summary'}</span>
+                <span>{tx('查看早期摘要', 'View earlier summary')}</span>
                 <span className={clsx(styles.chevron, summaryOpen && styles.chevronOpen)}>
                   <IconChevronDownOutline14 />
                 </span>
@@ -275,27 +278,27 @@ const SessionStatusContent = ({ sessionId }: { sessionId: string }) => {
 
         <dl className={styles.metaList}>
           <div className={styles.metaRow}>
-            <dt>{zh ? '服务来源' : 'Provider'}</dt>
+            <dt>{tx('服务来源', 'Provider')}</dt>
             <dd>{sourceLabel}</dd>
           </div>
           {cost ? (
             <div className={styles.metaRow}>
-              <dt>{zh ? '本会话估算花费' : 'Estimated cost'}</dt>
+              <dt>{tx('本会话估算花费', 'Estimated cost')}</dt>
               <dd className={styles.tabular}>{formatCostValue()}</dd>
             </div>
           ) : null}
           {apiKey && balanceText ? (
             <div className={styles.metaRow}>
-              <dt>{zh ? '官方账户余额' : 'Official balance'}</dt>
+              <dt>{tx('官方账户余额', 'Official balance')}</dt>
               <dd className={clsx(styles.tabular, lowBalance && styles.warningText)}>
                 {!balanceSnapshot?.isAvailable
-                  ? `${balanceText} · ${zh ? '不可用' : 'Unavailable'}`
+                  ? `${balanceText} · ${tx('不可用', 'Unavailable')}`
                   : lowBalance
-                    ? `${balanceText} · ${zh ? '偏低' : 'Low'}`
+                    ? `${balanceText} · ${tx('偏低', 'Low')}`
                     : balanceText}
                 {lowBalance ? (
                   <a className={styles.inlineTopUp} {...externalLinkProps()}>
-                    {zh ? '充值' : 'Top up'}
+                    {tx('充值', 'Top up')}
                   </a>
                 ) : null}
               </dd>

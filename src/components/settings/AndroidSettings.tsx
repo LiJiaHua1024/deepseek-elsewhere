@@ -97,6 +97,7 @@ import {
   VoiceTtsView,
 } from '../../elsewhere/voice/VoiceSettingsViews.js'
 import { SettingsSwitch } from '../../elsewhere/SettingsSwitch.js'
+import { getTextPicker } from '../../elsewhere/text.js'
 import styles from './AndroidSettings.module.css'
 
 const appVersion = document.querySelector<HTMLMetaElement>(
@@ -505,7 +506,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
     foldThinking,
     ttsVoice,
   } = useSettings()
-  const tr = (chinese: string, english: string) => (locale === 'zh-CN' ? chinese : english)
+  const tr = getTextPicker(locale)
   const [page, setPage] = useState<Page>(start)
   const [popup, setPopup] = useState<Popup | null>(null)
   const [voicePickerMode, setVoicePickerMode] = useState<'edge' | 'system'>('edge')
@@ -610,7 +611,10 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
     account: t('accountManagement'),
     models: tr('模型服务', 'Model services'),
     modelProviderAdd: tr('添加服务商', 'Add provider'),
-    modelProviderDetail: selectedProvider?.name ?? tr('模型服务', 'Model service'),
+    modelProviderDetail:
+      selectedProvider?.id === 'siliconflow' && selectedProvider.name === '硅基流动'
+        ? tr('硅基流动', '硅基流动')
+        : (selectedProvider?.name ?? tr('模型服务', 'Model service')),
     modelManage: tr('管理模型', 'Manage models'),
     prompts: tr('系统指令', 'System instructions'),
     promptEdit: editingPromptId ? tr('编辑预设', 'Edit preset') : tr('新建预设', 'New preset'),
@@ -648,8 +652,8 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
     { id: 'light', label: t('avatarMenuSettingsDialogThemeSelectLightOption') },
     { id: 'dark', label: t('avatarMenuSettingsDialogThemeSelectDarkOption') },
   ]
-  const ttsSummary = getTtsSummaryText(locale === 'zh-CN', edgeVoices)
-  const asrSummary = getAsrSummaryLabel(voiceConfig, locale === 'zh-CN')
+  const ttsSummary = getTtsSummaryText(locale, edgeVoices)
+  const asrSummary = getAsrSummaryLabel(voiceConfig, locale)
   void ttsVoice
   const systemLocale = getSystemLocale()
   const preferredLanguages = new Set([locale, systemLocale])

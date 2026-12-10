@@ -3,10 +3,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { android, listAndroidSystemVoices } from '../../app/android.js'
 import { IconChevronRightOutline14, IconSearchOutline16 } from '../../components/base/icons.js'
 import { showToast } from '../../components/base/toastState.js'
+import type { Locale } from '../../i18n/locale.js'
 import { describeReadAloudError } from '../../services/speech/readAloud.js'
 import { setTtsVoice, useSettings } from '../../services/settings.js'
 import type { ModelProviderConfig } from '../models/types.js'
-import { useIsZh } from '../text.js'
+import {
+  isZhLocale,
+  pickText,
+  resolveLocale,
+  useElsewhereLocale,
+  useText,
+  type TextPicker,
+} from '../text.js'
 import {
   applyOpenAiAsrPreset,
   applyOpenAiTtsPreset,
@@ -131,13 +139,13 @@ export const RefreshVoicesIcon = () => (
 const ImportProviderSheet = ({
   open,
   providers,
-  zh,
+  tx,
   onSelect,
   onClose,
 }: {
   open: boolean
   providers: readonly ModelProviderConfig[]
-  zh: boolean
+  tx: TextPicker
   onSelect: (provider: ModelProviderConfig) => void
   onClose: () => void
 }) => {
@@ -157,16 +165,16 @@ const ImportProviderSheet = ({
         <div className={styles.sheetHandle} />
         <div className={styles.sheetHeader}>
           <span className={styles.sheetTitle}>
-            {zh ? '选择已配置的模型服务' : 'Import from model service'}
+            {tx('选择已配置的模型服务', 'Import from model service')}
           </span>
           <button type="button" className={styles.linkBtn} onClick={onClose}>
-            {zh ? '取消' : 'Cancel'}
+            {tx('取消', 'Cancel')}
           </button>
         </div>
         <div className={styles.sheetList}>
           {providers.length === 0 ? (
             <div className={styles.emptyState}>
-              {zh ? '暂无可导入的第三方模型服务' : 'No configured third-party model services'}
+              {tx('暂无可导入的第三方模型服务', 'No configured third-party model services')}
             </div>
           ) : (
             providers.map((provider) => (
@@ -176,7 +184,11 @@ const ImportProviderSheet = ({
                 className={styles.sheetItem}
                 onClick={() => onSelect(provider)}
               >
-                <div className={styles.sheetItemName}>{provider.name}</div>
+                <div className={styles.sheetItemName}>
+                  {provider.id === 'siliconflow' && provider.name === '硅基流动'
+                    ? tx('硅基流动', '硅基流动')
+                    : provider.name}
+                </div>
                 <div className={styles.sheetItemSub}>{provider.baseUrl}</div>
               </button>
             ))
@@ -191,14 +203,14 @@ const OpenRouterVoiceSheet = ({
   open,
   voices,
   currentVoice,
-  zh,
+  tx,
   onSelect,
   onClose,
 }: {
   open: boolean
   voices: readonly string[]
   currentVoice: string
-  zh: boolean
+  tx: TextPicker
   onSelect: (voice: string) => void
   onClose: () => void
 }) => {
@@ -223,9 +235,9 @@ const OpenRouterVoiceSheet = ({
       <div className={styles.sheet} role="dialog" aria-modal="true">
         <div className={styles.sheetHandle} />
         <div className={styles.sheetHeader}>
-          <span className={styles.sheetTitle}>{zh ? '选择音色' : 'Select voice'}</span>
+          <span className={styles.sheetTitle}>{tx('选择音色', 'Select voice')}</span>
           <button type="button" className={styles.linkBtn} onClick={onClose}>
-            {zh ? '关闭' : 'Close'}
+            {tx('关闭', 'Close')}
           </button>
         </div>
         <div className={styles.searchBox}>
@@ -235,12 +247,12 @@ const OpenRouterVoiceSheet = ({
             className={styles.searchInput}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={zh ? '筛选音色名称' : 'Filter voice name'}
+            placeholder={tx('筛选音色名称', 'Filter voice name')}
           />
         </div>
         <div className={styles.sheetList}>
           {filtered.length === 0 ? (
-            <div className={styles.emptyState}>{zh ? '未找到匹配音色' : 'No matching voices'}</div>
+            <div className={styles.emptyState}>{tx('未找到匹配音色', 'No matching voices')}</div>
           ) : (
             filtered.map((voice) => {
               const selected = voice === currentVoice
@@ -266,35 +278,28 @@ const OpenRouterVoiceSheet = ({
 }
 
 export const getTtsSummaryText = (
-  zh: boolean,
+  localeOrZh: Locale | boolean,
   edgeVoices: readonly { id: string; name: string }[]
 ): string => {
+  const locale = resolveLocale(localeOrZh)
   const config = useVoiceConfig.getState().config
   const dsVoice = useSettings.getState().ttsVoice
   switch (config.ttsProvider) {
     case 'edge': {
-      const voice = getEdgeVoiceById(config.edgeVoiceId, edgeVoices as never, zh)
+      const voice = getEdgeVoiceById(config.edgeVoiceId, edgeVoices as never, locale)
       return `Edge ${voice.name}`
     }
     case 'deepseek':
       return dsVoice === 'tide'
-        ? zh
-          ? 'DeepSeek 暗潮'
-          : 'DeepSeek Tide'
-        : zh
-          ? 'DeepSeek 海星'
-          : 'DeepSeek Stella'
+        ? pickText(locale, 'DeepSeek 暗潮', 'DeepSeek Tide')
+        : pickText(locale, 'DeepSeek 海星', 'DeepSeek Stella')
     case 'system':
-      return zh ? '系统语音' : 'System'
+      return pickText(locale, '系统语音', 'System')
     case 'openai': {
       const preset = OPENAI_TTS_PRESETS[config.openaiTts.presetId]
       return config.openaiTts.presetId === 'custom'
-        ? zh
-          ? 'OpenAI 兼容'
-          : 'OpenAI-compatible'
-        : zh
-          ? preset.label
-          : preset.labelEn
+        ? pickText(locale, 'OpenAI 兼容', 'OpenAI-compatible')
+        : pickText(locale, preset.label, preset.labelEn)
     }
   }
 }
@@ -306,7 +311,8 @@ export const VoiceTtsView = ({
   variant: 'android' | 'web'
   onOpenVoicePicker: (mode: 'edge' | 'system') => void
 }) => {
-  const zh = useIsZh()
+  const tx = useText()
+  const locale = useElsewhereLocale()
   const config = useVoiceConfig((state) => state.config)
   const secrets = useVoiceConfig((state) => state.secrets)
   const dsVoice = useSettings((state) => state.ttsVoice)
@@ -320,18 +326,18 @@ export const VoiceTtsView = ({
   const showEdge = Boolean(android)
   const providerOptions: { id: TtsProviderId; label: string }[] = showEdge
     ? [
-        { id: 'edge', label: zh ? 'Edge 语音' : 'Edge Voice' },
+        { id: 'edge', label: tx('Edge 语音', 'Edge Voice') },
         { id: 'deepseek', label: 'DeepSeek' },
-        { id: 'openai', label: zh ? 'OpenAI 兼容' : 'OpenAI-compatible' },
-        { id: 'system', label: zh ? '系统语音' : 'System' },
+        { id: 'openai', label: tx('OpenAI 兼容', 'OpenAI-compatible') },
+        { id: 'system', label: tx('系统语音', 'System') },
       ]
     : [
         { id: 'deepseek', label: 'DeepSeek' },
-        { id: 'openai', label: zh ? 'OpenAI 兼容' : 'OpenAI-compatible' },
-        { id: 'system', label: zh ? '系统语音' : 'System' },
+        { id: 'openai', label: tx('OpenAI 兼容', 'OpenAI-compatible') },
+        { id: 'system', label: tx('系统语音', 'System') },
       ]
 
-  const currentEdgeVoice = getEdgeVoiceById(config.edgeVoiceId, edgeVoices, zh)
+  const currentEdgeVoice = getEdgeVoiceById(config.edgeVoiceId, edgeVoices, locale)
   const importableProviders = useMemo(() => getImportableModelProviders(), [])
   const openRouterMode = isOpenRouterUrl(config.openaiTts.baseUrl)
 
@@ -354,7 +360,7 @@ export const VoiceTtsView = ({
         config.openaiTts.model
       )
       if (list.length === 0) {
-        showToast(zh ? '该模型未返回可选音色' : 'No voices returned for this model')
+        showToast(tx('该模型未返回可选音色', 'No voices returned for this model'))
       } else {
         setOrVoices(list)
         setOrSheetOpen(true)
@@ -370,7 +376,7 @@ export const VoiceTtsView = ({
   return (
     <div className={clsx(styles.container, variant === 'android' && styles.androidContainer)}>
       <div className={styles.card}>
-        <div className={styles.cardTitle}>{zh ? '朗读服务' : 'Read-aloud service'}</div>
+        <div className={styles.cardTitle}>{tx('朗读服务', 'Read-aloud service')}</div>
         <div className={showEdge ? styles.grid2 : styles.grid3}>
           {providerOptions.map((item) => {
             const active = config.ttsProvider === item.id
@@ -399,7 +405,7 @@ export const VoiceTtsView = ({
               className={styles.groupedRow}
               onClick={() => onOpenVoicePicker('edge')}
             >
-              <span className={styles.cardTitle}>{zh ? '音色' : 'Voice'}</span>
+              <span className={styles.cardTitle}>{tx('音色', 'Voice')}</span>
               <span className={styles.rowValue}>
                 <span className={styles.rowValueText}>
                   {currentEdgeVoice.name}（{currentEdgeVoice.meta}）
@@ -409,7 +415,7 @@ export const VoiceTtsView = ({
             </button>
             <div className={styles.groupedSection}>
               <div className={styles.speedHeader}>
-                <span className={styles.cardTitle}>{zh ? '语速' : 'Speed'}</span>
+                <span className={styles.cardTitle}>{tx('语速', 'Speed')}</span>
                 <span className={styles.speedValue}>{config.edgeSpeed.toFixed(1)}x</span>
               </div>
               <input
@@ -420,7 +426,7 @@ export const VoiceTtsView = ({
                 value={config.edgeSpeed}
                 onChange={(event) => setEdgeSpeed(event.target.valueAsNumber)}
                 className={styles.slider}
-                aria-label={zh ? '语速' : 'Speed'}
+                aria-label={tx('语速', 'Speed')}
               />
               <SpeedTicks min={0.7} max={2.0} ticks={[0.7, 1.0, 1.5, 2.0]} />
             </div>
@@ -436,12 +442,8 @@ export const VoiceTtsView = ({
             <SpeakerIcon active={playingId === 'tts-main'} />
             <span>
               {playingId === 'tts-main'
-                ? zh
-                  ? '停止试听'
-                  : 'Stop preview'
-                : zh
-                  ? '试听当前音色'
-                  : 'Preview voice'}
+                ? tx('停止试听', 'Stop preview')
+                : tx('试听当前音色', 'Preview voice')}
             </span>
           </button>
         </>
@@ -450,11 +452,11 @@ export const VoiceTtsView = ({
       {config.ttsProvider === 'deepseek' ? (
         <>
           <div className={styles.card}>
-            <div className={styles.fieldLabel}>{zh ? '音色' : 'Voice'}</div>
+            <div className={styles.fieldLabel}>{tx('音色', 'Voice')}</div>
             {(
               [
-                ['stella', zh ? '海星' : 'Stella', zh ? '俏皮甜美' : 'Playful and sweet'],
-                ['tide', zh ? '暗潮' : 'Tide', zh ? '低沉浑厚' : 'Deep and rich'],
+                ['stella', tx('海星', 'Stella'), tx('俏皮甜美', 'Playful and sweet')],
+                ['tide', tx('暗潮', 'Tide'), tx('低沉浑厚', 'Deep and rich')],
               ] as const
             ).map(([id, name, desc]) => {
               const on = dsVoice === id
@@ -480,17 +482,15 @@ export const VoiceTtsView = ({
               styles.previewButton,
               playingId === 'tts-main' && styles.previewButtonPlaying
             )}
-            onClick={() => handlePreview('tts-main', getSamplePreviewText('zh-CN'))}
+            onClick={() =>
+              handlePreview('tts-main', getSamplePreviewText(isZhLocale(locale) ? locale : 'zh-CN'))
+            }
           >
             <SpeakerIcon active={playingId === 'tts-main'} />
             <span>
               {playingId === 'tts-main'
-                ? zh
-                  ? '停止试听'
-                  : 'Stop preview'
-                : zh
-                  ? '试听当前音色'
-                  : 'Preview voice'}
+                ? tx('停止试听', 'Stop preview')
+                : tx('试听当前音色', 'Preview voice')}
             </span>
           </button>
         </>
@@ -504,17 +504,17 @@ export const VoiceTtsView = ({
               className={styles.groupedRow}
               onClick={() => onOpenVoicePicker('system')}
             >
-              <span className={styles.cardTitle}>{zh ? '系统音色' : 'System voice'}</span>
+              <span className={styles.cardTitle}>{tx('系统音色', 'System voice')}</span>
               <span className={styles.rowValue}>
                 <span className={styles.rowValueText}>
-                  {config.systemTts.voiceId || (zh ? '系统默认' : 'System default')}
+                  {config.systemTts.voiceId || tx('系统默认', 'System default')}
                 </span>
                 <IconChevronRightOutline14 />
               </span>
             </button>
             <div className={styles.groupedSection}>
               <div className={styles.speedHeader}>
-                <span className={styles.cardTitle}>{zh ? '语速' : 'Speed'}</span>
+                <span className={styles.cardTitle}>{tx('语速', 'Speed')}</span>
                 <span className={styles.speedValue}>{config.systemTts.speed.toFixed(1)}x</span>
               </div>
               <input
@@ -525,7 +525,7 @@ export const VoiceTtsView = ({
                 value={config.systemTts.speed}
                 onChange={(event) => setSystemTtsSpeed(event.target.valueAsNumber)}
                 className={styles.slider}
-                aria-label={zh ? '语速' : 'Speed'}
+                aria-label={tx('语速', 'Speed')}
               />
               <SpeedTicks min={0.7} max={2.0} ticks={[0.7, 1.0, 1.5, 2.0]} />
             </div>
@@ -536,17 +536,13 @@ export const VoiceTtsView = ({
               styles.previewButton,
               playingId === 'tts-main' && styles.previewButtonPlaying
             )}
-            onClick={() => handlePreview('tts-main', getSamplePreviewText(zh ? 'zh-CN' : 'en-US'))}
+            onClick={() => handlePreview('tts-main', getSamplePreviewText(locale))}
           >
             <SpeakerIcon active={playingId === 'tts-main'} />
             <span>
               {playingId === 'tts-main'
-                ? zh
-                  ? '停止试听'
-                  : 'Stop preview'
-                : zh
-                  ? '试听系统音色'
-                  : 'Preview system voice'}
+                ? tx('停止试听', 'Stop preview')
+                : tx('试听系统音色', 'Preview system voice')}
             </span>
           </button>
         </>
@@ -556,9 +552,9 @@ export const VoiceTtsView = ({
         <>
           <div className={styles.card}>
             <div className={styles.cardHeaderRow}>
-              <span className={styles.cardTitle}>{zh ? '快捷预设' : 'Presets'}</span>
+              <span className={styles.cardTitle}>{tx('快捷预设', 'Presets')}</span>
               <button type="button" className={styles.linkBtn} onClick={() => setImportOpen(true)}>
-                {zh ? '从模型服务导入' : 'Import from model service'}
+                {tx('从模型服务导入', 'Import from model service')}
               </button>
             </div>
             <div className={styles.chipWrap}>
@@ -572,7 +568,7 @@ export const VoiceTtsView = ({
                     className={clsx(styles.chipBtn, on && styles.chipBtnActive)}
                     onClick={() => applyOpenAiTtsPreset(presetKey)}
                   >
-                    {zh ? preset.label : preset.labelEn}
+                    {tx(preset.label, preset.labelEn)}
                   </button>
                 )
               })}
@@ -581,7 +577,7 @@ export const VoiceTtsView = ({
 
           <div className={styles.card}>
             <div className={styles.fieldGroup}>
-              <label className={styles.fieldLabel}>{zh ? '接口地址' : 'Base URL'}</label>
+              <label className={styles.fieldLabel}>{tx('接口地址', 'Base URL')}</label>
               <input
                 type="url"
                 className={styles.monoInput}
@@ -604,7 +600,7 @@ export const VoiceTtsView = ({
             </div>
 
             <div className={styles.fieldGroup}>
-              <label className={styles.fieldLabel}>{zh ? '模型' : 'Model'}</label>
+              <label className={styles.fieldLabel}>{tx('模型', 'Model')}</label>
               <input
                 type="text"
                 className={styles.monoInput}
@@ -616,7 +612,7 @@ export const VoiceTtsView = ({
 
             <div className={styles.fieldGroup}>
               <div className={styles.cardHeaderRow}>
-                <label className={styles.fieldLabel}>{zh ? '音色' : 'Voice'}</label>
+                <label className={styles.fieldLabel}>{tx('音色', 'Voice')}</label>
                 {openRouterMode ? (
                   <button
                     type="button"
@@ -625,12 +621,8 @@ export const VoiceTtsView = ({
                     onClick={() => void handleFetchOpenRouterVoices()}
                   >
                     {fetchingOrVoices
-                      ? zh
-                        ? '拉取中…'
-                        : 'Loading…'
-                      : zh
-                        ? '拉取音色列表'
-                        : 'Fetch voice list'}
+                      ? tx('拉取中…', 'Loading…')
+                      : tx('拉取音色列表', 'Fetch voice list')}
                   </button>
                 ) : null}
               </div>
@@ -666,7 +658,7 @@ export const VoiceTtsView = ({
 
             <div className={styles.fieldGroup}>
               <div className={styles.speedHeader}>
-                <span className={styles.fieldLabel}>{zh ? '语速' : 'Speed'}</span>
+                <span className={styles.fieldLabel}>{tx('语速', 'Speed')}</span>
                 <span className={styles.speedValue}>{config.openaiTts.speed.toFixed(1)}x</span>
               </div>
               <input
@@ -677,7 +669,7 @@ export const VoiceTtsView = ({
                 value={config.openaiTts.speed}
                 onChange={(event) => updateOpenAiTts({ speed: event.target.valueAsNumber })}
                 className={styles.slider}
-                aria-label={zh ? '语速' : 'Speed'}
+                aria-label={tx('语速', 'Speed')}
               />
               <SpeedTicks min={0.5} max={2.0} ticks={[0.5, 1.0, 1.5, 2.0]} />
             </div>
@@ -689,17 +681,13 @@ export const VoiceTtsView = ({
               styles.previewButton,
               playingId === 'tts-main' && styles.previewButtonPlaying
             )}
-            onClick={() => handlePreview('tts-main', getSamplePreviewText(zh ? 'zh-CN' : 'en-US'))}
+            onClick={() => handlePreview('tts-main', getSamplePreviewText(locale))}
           >
             <SpeakerIcon active={playingId === 'tts-main'} />
             <span>
               {playingId === 'tts-main'
-                ? zh
-                  ? '停止试听'
-                  : 'Stop preview'
-                : zh
-                  ? '试听当前配置'
-                  : 'Preview configuration'}
+                ? tx('停止试听', 'Stop preview')
+                : tx('试听当前配置', 'Preview configuration')}
             </span>
           </button>
         </>
@@ -708,12 +696,16 @@ export const VoiceTtsView = ({
       <ImportProviderSheet
         open={importOpen}
         providers={importableProviders}
-        zh={zh}
+        tx={tx}
         onClose={() => setImportOpen(false)}
         onSelect={(provider) => {
           importModelProviderForTts(provider)
           setImportOpen(false)
-          showToast(zh ? `已导入 ${provider.name}` : `Imported ${provider.name}`)
+          const providerName =
+            provider.id === 'siliconflow' && provider.name === '硅基流动'
+              ? tx('硅基流动', '硅基流动')
+              : provider.name
+          showToast(tx('已导入 {name}', 'Imported {name}', { name: providerName }))
         }}
       />
 
@@ -721,7 +713,7 @@ export const VoiceTtsView = ({
         open={orSheetOpen}
         voices={orVoices}
         currentVoice={config.openaiTts.voice}
-        zh={zh}
+        tx={tx}
         onClose={() => setOrSheetOpen(false)}
         onSelect={(voice) => {
           updateOpenAiTts({ voice })
@@ -743,7 +735,8 @@ export const VoicePickerView = ({
   refreshNonce?: number
   onBack?: () => void
 }) => {
-  const zh = useIsZh()
+  const tx = useText()
+  const locale = useElsewhereLocale()
   const config = useVoiceConfig((state) => state.config)
   const edgeVoices = useEdgeVoicesStore((state) => state.voices)
   const edgeLoading = useEdgeVoicesStore((state) => state.loading)
@@ -759,7 +752,7 @@ export const VoicePickerView = ({
     try {
       if (android?.listSystemTtsVoices) {
         const raw = await listAndroidSystemVoices()
-        const items = raw.map((item) => formatSystemVoiceItem(item, zh))
+        const items = raw.map((item) => formatSystemVoiceItem(item, locale))
         items.sort((a, b) => a.locale.localeCompare(b.locale) || a.name.localeCompare(b.name))
         setSystemVoices(items)
       } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -767,7 +760,7 @@ export const VoicePickerView = ({
         const items = raw.map((item) =>
           formatSystemVoiceItem(
             { id: item.voiceURI || item.name, name: item.name, locale: item.lang },
-            zh
+            locale
           )
         )
         setSystemVoices(items)
@@ -777,7 +770,7 @@ export const VoicePickerView = ({
     } finally {
       setSystemLoading(false)
     }
-  }, [zh])
+  }, [locale])
 
   const handleRefresh = useCallback(() => {
     if (mode === 'edge') {
@@ -813,7 +806,7 @@ export const VoicePickerView = ({
       const items = raw.map((item) =>
         formatSystemVoiceItem(
           { id: item.voiceURI || item.name, name: item.name, locale: item.lang },
-          zh
+          locale
         )
       )
       setSystemVoices(items)
@@ -847,7 +840,7 @@ export const VoicePickerView = ({
         clearTimeout(timer)
       }
     }
-  }, [loadSystemVoices, mode, zh])
+  }, [loadSystemVoices, locale, mode])
 
   useEffect(() => {
     if (refreshNonce && refreshNonce > 0) {
@@ -855,7 +848,10 @@ export const VoicePickerView = ({
     }
   }, [handleRefresh, refreshNonce])
 
-  const localizedEdgeVoices = useMemo(() => localizeEdgeVoices(edgeVoices, zh), [edgeVoices, zh])
+  const localizedEdgeVoices = useMemo(
+    () => localizeEdgeVoices(edgeVoices, locale),
+    [edgeVoices, locale]
+  )
   const filteredEdge = useMemo(
     () => filterVoices(localizedEdgeVoices, langFilter, query),
     [localizedEdgeVoices, langFilter, query]
@@ -867,10 +863,10 @@ export const VoicePickerView = ({
 
   const loading = mode === 'edge' ? edgeLoading : systemLoading
   const filters: { id: VoiceLangFilter; label: string }[] = [
-    { id: 'all', label: zh ? '全部' : 'All' },
-    { id: 'zh', label: zh ? '中文' : 'Chinese' },
-    { id: 'en', label: zh ? '英语' : 'English' },
-    { id: 'ja', label: zh ? '日语' : 'Japanese' },
+    { id: 'all', label: tx('全部', 'All') },
+    { id: 'zh', label: tx('中文', 'Chinese') },
+    { id: 'en', label: tx('英语', 'English') },
+    { id: 'ja', label: tx('日语', 'Japanese') },
   ]
 
   return (
@@ -882,19 +878,19 @@ export const VoicePickerView = ({
               <button
                 type="button"
                 className={styles.backButton}
-                aria-label={zh ? '返回' : 'Back'}
+                aria-label={tx('返回', 'Back')}
                 onClick={onBack}
               >
                 <IconChevronRightOutline14 />
               </button>
             ) : null}
-            <span className={styles.pageTitle}>{zh ? '选择音色' : 'Select voice'}</span>
+            <span className={styles.pageTitle}>{tx('选择音色', 'Select voice')}</span>
           </div>
           <button
             type="button"
             className={styles.iconActionBtn}
             disabled={loading}
-            title={zh ? '刷新列表' : 'Refresh'}
+            title={tx('刷新列表', 'Refresh')}
             onClick={handleRefresh}
           >
             <RefreshVoicesIcon />
@@ -909,7 +905,7 @@ export const VoicePickerView = ({
           className={styles.searchInput}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={zh ? '搜索音色名称或语种' : 'Search voice or language'}
+          placeholder={tx('搜索音色名称或语种', 'Search voice or language')}
         />
       </div>
 
@@ -928,10 +924,10 @@ export const VoicePickerView = ({
 
       <div className={styles.groupedCard}>
         {loading ? (
-          <div className={styles.emptyState}>{zh ? '正在同步音色列表…' : 'Loading voices…'}</div>
+          <div className={styles.emptyState}>{tx('正在同步音色列表…', 'Loading voices…')}</div>
         ) : mode === 'edge' ? (
           filteredEdge.length === 0 ? (
-            <div className={styles.emptyState}>{zh ? '未找到匹配音色' : 'No matching voices'}</div>
+            <div className={styles.emptyState}>{tx('未找到匹配音色', 'No matching voices')}</div>
           ) : (
             filteredEdge.map((voice) => {
               const selected = config.edgeVoiceId === voice.id
@@ -956,7 +952,7 @@ export const VoicePickerView = ({
                         styles.inlineSpeakBtn,
                         playing && styles.inlineSpeakBtnPlaying
                       )}
-                      aria-label={zh ? '试听' : 'Preview'}
+                      aria-label={tx('试听', 'Preview')}
                       onClick={() =>
                         toggleVoicePreview(
                           `pick:${voice.id}`,
@@ -1004,9 +1000,9 @@ export const VoicePickerView = ({
                   className={styles.voiceSelectBtn}
                   onClick={() => setSystemTtsVoiceId('')}
                 >
-                  <div className={styles.voiceName}>{zh ? '系统默认' : 'System default'}</div>
+                  <div className={styles.voiceName}>{tx('系统默认', 'System default')}</div>
                   <div className={styles.voiceMeta}>
-                    {zh ? '跟随当前系统语音引擎设置' : 'Follow system speech engine default'}
+                    {tx('跟随当前系统语音引擎设置', 'Follow system speech engine default')}
                   </div>
                 </button>
                 <div className={styles.voiceActions}>
@@ -1016,12 +1012,12 @@ export const VoicePickerView = ({
                       styles.inlineSpeakBtn,
                       playingId === 'pick:__default__' && styles.inlineSpeakBtnPlaying
                     )}
-                    aria-label={zh ? '试听' : 'Preview'}
+                    aria-label={tx('试听', 'Preview')}
                     onClick={() =>
                       toggleVoicePreview(
                         'pick:__default__',
                         {
-                          text: getSamplePreviewText(zh ? 'zh-CN' : 'en-US'),
+                          text: getSamplePreviewText(locale),
                           overrideConfig: {
                             provider: 'system',
                             systemVoiceId: '',
@@ -1049,7 +1045,7 @@ export const VoicePickerView = ({
             ) : null}
             {filteredSystem.length === 0 ? (
               <div className={styles.emptyState}>
-                {zh ? '未检测到本机可用音色' : 'No system voices found'}
+                {tx('未检测到本机可用音色', 'No system voices found')}
               </div>
             ) : (
               filteredSystem.map((voice) => {
@@ -1075,7 +1071,7 @@ export const VoicePickerView = ({
                           styles.inlineSpeakBtn,
                           playing && styles.inlineSpeakBtnPlaying
                         )}
-                        aria-label={zh ? '试听' : 'Preview'}
+                        aria-label={tx('试听', 'Preview')}
                         onClick={() =>
                           toggleVoicePreview(
                             `pick:sys:${voice.id}`,
@@ -1116,7 +1112,7 @@ export const VoicePickerView = ({
 }
 
 export const VoiceAsrView = ({ variant }: { variant: 'android' | 'web' }) => {
-  const zh = useIsZh()
+  const tx = useText()
   const config = useVoiceConfig((state) => state.config)
   const secrets = useVoiceConfig((state) => state.secrets)
   const [importOpen, setImportOpen] = useState(false)
@@ -1125,21 +1121,21 @@ export const VoiceAsrView = ({ variant }: { variant: 'android' | 'web' }) => {
 
   const asrProviders: { id: AsrProviderId; label: string }[] = [
     { id: 'deepseek', label: 'DeepSeek' },
-    { id: 'openai', label: zh ? 'OpenAI 兼容' : 'OpenAI-compatible' },
-    { id: 'system', label: zh ? '系统识别' : 'System' },
+    { id: 'openai', label: tx('OpenAI 兼容', 'OpenAI-compatible') },
+    { id: 'system', label: tx('系统识别', 'System') },
   ]
 
   const languages: { id: AsrLanguage; label: string }[] = [
-    { id: 'auto', label: zh ? '自动检测' : 'Auto' },
-    { id: 'zh', label: zh ? '中文' : 'Chinese' },
-    { id: 'en', label: zh ? '英语' : 'English' },
-    { id: 'ja', label: zh ? '日语' : 'Japanese' },
+    { id: 'auto', label: tx('自动检测', 'Auto') },
+    { id: 'zh', label: tx('中文', 'Chinese') },
+    { id: 'en', label: tx('英语', 'English') },
+    { id: 'ja', label: tx('日语', 'Japanese') },
   ]
 
   return (
     <div className={clsx(styles.container, variant === 'android' && styles.androidContainer)}>
       <div className={styles.card}>
-        <div className={styles.cardTitle}>{zh ? '识别服务' : 'Speech recognition service'}</div>
+        <div className={styles.cardTitle}>{tx('识别服务', 'Speech recognition service')}</div>
         <div className={styles.grid3}>
           {asrProviders.map((item) => {
             const active = config.asrProvider === item.id
@@ -1160,19 +1156,20 @@ export const VoiceAsrView = ({ variant }: { variant: 'android' | 'web' }) => {
       {config.asrProvider === 'deepseek' ? (
         <div className={styles.card}>
           <div className={styles.cardTitle}>
-            {zh ? '使用 DeepSeek 官方语音识别' : 'Use DeepSeek speech recognition'}
+            {tx('使用 DeepSeek 官方语音识别', 'Use DeepSeek speech recognition')}
           </div>
           <div className={styles.mutedDesc}>
-            {zh
-              ? '直接使用已填写的 DeepSeek API Key，无需额外配置。'
-              : 'Uses your configured DeepSeek API Key with no extra setup.'}
+            {tx(
+              '直接使用已填写的 DeepSeek API Key，无需额外配置。',
+              'Uses your configured DeepSeek API Key with no extra setup.'
+            )}
           </div>
         </div>
       ) : null}
 
       {config.asrProvider === 'system' ? (
         <div className={styles.card}>
-          <div className={styles.cardTitle}>{zh ? '识别语言' : 'Language'}</div>
+          <div className={styles.cardTitle}>{tx('识别语言', 'Language')}</div>
           <div className={styles.grid2}>
             {languages.map((item) => {
               const active = config.systemAsrLanguage === item.id
@@ -1194,9 +1191,9 @@ export const VoiceAsrView = ({ variant }: { variant: 'android' | 'web' }) => {
       {config.asrProvider === 'openai' ? (
         <div className={styles.card}>
           <div className={styles.cardHeaderRow}>
-            <span className={styles.cardTitle}>{zh ? '快捷预设' : 'Presets'}</span>
+            <span className={styles.cardTitle}>{tx('快捷预设', 'Presets')}</span>
             <button type="button" className={styles.linkBtn} onClick={() => setImportOpen(true)}>
-              {zh ? '从模型服务导入' : 'Import from model service'}
+              {tx('从模型服务导入', 'Import from model service')}
             </button>
           </div>
 
@@ -1211,7 +1208,7 @@ export const VoiceAsrView = ({ variant }: { variant: 'android' | 'web' }) => {
                   className={clsx(styles.chipBtn, on && styles.chipBtnActive)}
                   onClick={() => applyOpenAiAsrPreset(presetKey)}
                 >
-                  {zh ? preset.label : preset.labelEn}
+                  {tx(preset.label, preset.labelEn)}
                 </button>
               )
             })}
@@ -1219,7 +1216,7 @@ export const VoiceAsrView = ({ variant }: { variant: 'android' | 'web' }) => {
 
           <div className={styles.dividerTop}>
             <div className={styles.fieldGroup}>
-              <label className={styles.fieldLabel}>{zh ? '接口地址' : 'Base URL'}</label>
+              <label className={styles.fieldLabel}>{tx('接口地址', 'Base URL')}</label>
               <input
                 type="url"
                 className={styles.monoInput}
@@ -1242,7 +1239,7 @@ export const VoiceAsrView = ({ variant }: { variant: 'android' | 'web' }) => {
             </div>
 
             <div className={styles.fieldGroup}>
-              <label className={styles.fieldLabel}>{zh ? '模型' : 'Model'}</label>
+              <label className={styles.fieldLabel}>{tx('模型', 'Model')}</label>
               <input
                 type="text"
                 className={styles.monoInput}
@@ -1253,7 +1250,7 @@ export const VoiceAsrView = ({ variant }: { variant: 'android' | 'web' }) => {
             </div>
 
             <div className={styles.fieldGroup}>
-              <span className={styles.fieldLabel}>{zh ? '识别语言' : 'Language'}</span>
+              <span className={styles.fieldLabel}>{tx('识别语言', 'Language')}</span>
               <div className={styles.grid4}>
                 {languages.map((item) => {
                   const active = config.openaiAsr.language === item.id
@@ -1277,12 +1274,16 @@ export const VoiceAsrView = ({ variant }: { variant: 'android' | 'web' }) => {
       <ImportProviderSheet
         open={importOpen}
         providers={importableProviders}
-        zh={zh}
+        tx={tx}
         onClose={() => setImportOpen(false)}
         onSelect={(provider) => {
           importModelProviderForAsr(provider)
           setImportOpen(false)
-          showToast(zh ? `已导入 ${provider.name}` : `Imported ${provider.name}`)
+          const providerName =
+            provider.id === 'siliconflow' && provider.name === '硅基流动'
+              ? tx('硅基流动', '硅基流动')
+              : provider.name
+          showToast(tx('已导入 {name}', 'Imported {name}', { name: providerName }))
         }}
       />
     </div>
@@ -1290,7 +1291,7 @@ export const VoiceAsrView = ({ variant }: { variant: 'android' | 'web' }) => {
 }
 
 export const DesktopVoiceSettings = ({ initialTab = 'tts' }: { initialTab?: 'tts' | 'asr' }) => {
-  const zh = useIsZh()
+  const tx = useText()
   const [tab, setTab] = useState<'tts' | 'asr'>(initialTab)
   const [pickerMode, setPickerMode] = useState<'edge' | 'system' | null>(null)
 
@@ -1323,7 +1324,7 @@ export const DesktopVoiceSettings = ({ initialTab = 'tts' }: { initialTab?: 'tts
                 setTab('tts')
               }}
             >
-              {zh ? '语音朗读' : 'Read aloud'}
+              {tx('语音朗读', 'Read aloud')}
             </button>
             <button
               type="button"
@@ -1333,7 +1334,7 @@ export const DesktopVoiceSettings = ({ initialTab = 'tts' }: { initialTab?: 'tts
                 setTab('asr')
               }}
             >
-              {zh ? '语音输入' : 'Voice input'}
+              {tx('语音输入', 'Voice input')}
             </button>
           </div>
           {tab === 'tts' ? (

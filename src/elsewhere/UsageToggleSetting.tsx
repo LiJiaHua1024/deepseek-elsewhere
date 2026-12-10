@@ -1,16 +1,17 @@
 import { setShowUsageInChat, useElsewherePrefs } from './preferences.js'
-import { useIsZh } from './text.js'
+import { useText } from './text.js'
 import { SettingsSwitch } from './SettingsSwitch.js'
 import styles from './UsageToggleSetting.module.css'
 
 /** Web/桌面端通用设置页里的「对话内显示轻量用量」开关项。 */
 export const UsageToggleSetting = () => {
-  const zh = useIsZh()
+  const tx = useText()
   const checked = useElsewherePrefs((state) => state.showUsageInChat)
-  const label = zh ? '对话内显示轻量用量' : 'Show compact usage in chat'
-  const description = zh
-    ? '在输入栏右侧显示上下文占用圆环，并在触发摘要时显示提示'
-    : 'Show context ring in composer and summary divider in chat'
+  const label = tx('对话内显示轻量用量', 'Show compact usage in chat')
+  const description = tx(
+    '在输入栏右侧显示上下文占用圆环，并在触发摘要时显示提示',
+    'Show context ring in composer and summary divider in chat'
+  )
 
   return (
     <div className={styles.cell}>

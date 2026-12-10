@@ -6,7 +6,7 @@ import { useSettings } from '../services/settings.js'
 import { computeContextStats } from './contextStats.js'
 import { useElsewherePrefs } from './preferences.js'
 import { openSessionStatus } from './statusSheetState.js'
-import { useIsZh } from './text.js'
+import { useText } from './text.js'
 import styles from './ContextRing.module.css'
 
 const RING_RADIUS = 6
@@ -14,7 +14,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 
 /** 输入栏轻量上下文占用微圆环，点击弹出「当前对话状态」浮层。 */
 export const ContextRing = memo(function ContextRing({ sessionId }: { sessionId: string | null }) {
-  const zh = useIsZh()
+  const tx = useText()
   const showUsageInChat = useElsewherePrefs((state) => state.showUsageInChat)
   const chatConfig = useSettings((state) => state.chatConfig)
   const session = useChatStore((state) =>
@@ -35,9 +35,11 @@ export const ContextRing = memo(function ContextRing({ sessionId }: { sessionId:
 
   const visualRatio = stats.usedTokens > 0 ? Math.max(0.03, stats.ratio) : 0
   const dashOffset = RING_CIRCUMFERENCE * (1 - visualRatio)
-  const label = zh
-    ? `当前对话上下文占用 ${stats.percent}%，查看详情`
-    : `Context usage ${stats.percent}%, view details`
+  const label = tx(
+    '当前对话上下文占用 {percent}%，查看详情',
+    'Context usage {percent}%, view details',
+    { percent: stats.percent }
+  )
 
   return (
     <button

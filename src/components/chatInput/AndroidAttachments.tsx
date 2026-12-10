@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { android } from '../../app/android.js'
 import { useTranslate } from '../../i18n/index.js'
 import { ACCEPT } from '../../services/attachments.js'
-import { useIsZh } from '../../elsewhere/text.js'
+import { useText } from '../../elsewhere/text.js'
 import { AndroidAttachment } from '../base/AndroidIcons.js'
 import { showToast } from '../base/toastState.js'
 import { setInert } from '../../utils/inert.js'
@@ -30,7 +30,7 @@ export const AndroidAttachments = ({
   onOpenTools?: () => void
 }) => {
   const t = useTranslate()
-  const zh = useIsZh()
+  const tx = useText()
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
   const documents = useRef<HTMLInputElement>(null)
@@ -187,7 +187,7 @@ export const AndroidAttachments = ({
               onClick={() => onOpenTools?.()}
             >
               <AndroidAttachment kind="tools" />
-              {zh ? '工具' : 'Tools'}
+              {tx('工具', 'Tools')}
               {activeToolsCount > 0 ? (
                 <span className={styles.toolsBadge}>{activeToolsCount}</span>
               ) : null}

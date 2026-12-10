@@ -21,6 +21,7 @@ import {
 import { MANY_IMAGES_COUNT, MANY_IMAGES_MAX_EDGE, MAX_IMAGE_EDGE } from '../imageUpload.js'
 import { setPinnedSessions, useSettings } from '../settings.js'
 import { notifyOfficialReplyFinished } from '../../elsewhere/balanceStore.js'
+import { formatText } from '../../elsewhere/text.js'
 import {
   cancelAllTitleTasks,
   cancelSessionTitleTask,
@@ -1682,12 +1683,15 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const nativePdfIds = preparedAttachments?.nativePdfIds ?? new Set<string>()
         lastNativePdfIds = nativePdfIds
         if (preparedAttachments?.truncations.length) {
-          const zh = useSettings.getState().locale === 'zh-CN'
+          const { locale } = useSettings.getState()
           for (const item of preparedAttachments.truncations) {
             showToast(
-              zh
-                ? `扫描页共 ${item.totalPages} 页，已发送前 ${item.renderedPages} 页`
-                : `${item.totalPages} scanned pages; sent the first ${item.renderedPages}`
+              formatText(
+                locale,
+                '扫描页共 {total} 页，已发送前 {sent} 页',
+                '{total} scanned pages; sent the first {sent}',
+                { total: item.totalPages, sent: item.renderedPages }
+              )
             )
           }
         }
