@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Locale } from '../../i18n/locale.js'
 import { pickText, resolveLocale } from '../text.js'
+import { emitSyncLocalChange, touchCredential, touchSettingsDomain, withSyncSuppressed } from '../sync/events.js'
 import type {
   SearchEngineId,
   SearchEngineKeyId,
@@ -127,10 +128,39 @@ const persistState = (state: SearchToolsConfigState) => {
 export const useSearchToolsConfig = create<SearchToolsConfigState>(() => readStored())
 
 const updateConfig = (updater: (current: SearchToolsConfigState) => SearchToolsConfigState) => {
-  const next = updater(useSearchToolsConfig.getState())
+  const previous = useSearchToolsConfig.getState()
+  const next = updater(previous)
   persistState(next)
   useSearchToolsConfig.setState(next)
+  for (const id of new Set([...Object.keys(previous.apiKeys), ...Object.keys(next.apiKeys)])) {
+    const before = previous.apiKeys[id as SearchEngineKeyId]?.trim() ?? ''
+    const after = next.apiKeys[id as SearchEngineKeyId]?.trim() ?? ''
+    if (before !== after) {
+      touchCredential(`search:${id}`)
+    }
+  }
+  touchSettingsDomain('search')
+  emitSyncLocalChange('settings')
 }
+
+export const hydrateSyncedSearch = (
+  patch: Partial<Omit<SearchToolsConfigState, 'apiKeys'>>,
+  apiKeys?: Partial<Record<SearchEngineKeyId, string>>
+) =>
+  withSyncSuppressed(() => {
+    updateConfig((current) => ({
+      ...current,
+      ...(patch.engine && isEngineId(patch.engine) ? { engine: patch.engine } : {}),
+      ...(typeof patch.searxngUrl === 'string' ? { searxngUrl: patch.searxngUrl } : {}),
+      ...(patch.webFetchMode === 'off' || patch.webFetchMode === 'auto'
+        ? { webFetchMode: patch.webFetchMode }
+        : {}),
+      ...(typeof patch.useExternalOnOfficial === 'boolean'
+        ? { useExternalOnOfficial: patch.useExternalOnOfficial }
+        : {}),
+      ...(apiKeys !== undefined ? { apiKeys: { ...apiKeys } } : {}),
+    }))
+  })
 
 export const setSearchEngine = (engine: SearchEngineId) =>
   updateConfig((current) => ({ ...current, engine }))

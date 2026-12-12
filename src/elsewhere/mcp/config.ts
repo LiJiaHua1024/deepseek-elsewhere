@@ -1,6 +1,13 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import type { McpCachedTool, McpServerAuth, McpServerConfig } from './types.js'
+import {
+  emitSyncLocalChange,
+  recordDeletedSettingItem,
+  touchCredential,
+  touchSettingsDomain,
+  withSyncSuppressed,
+} from '../sync/events.js'
 
 const STORAGE_KEY = 'elsewhere:mcp-servers'
 const MAX_TOOL_NAME_LENGTH = 64
@@ -215,10 +222,29 @@ const persistServers = (servers: McpServerConfig[]) => {
 
 export const useMcpServers = create<McpServersState>(() => ({ servers: readStored() }))
 
+const normalizeAuthForCompare = (auth: McpServerAuth | undefined): string => {
+  const a = auth ?? { type: 'none' as const }
+  if (a.type === 'headers') {
+    const headers = [...a.headers].sort((x, y) => (x.key + x.value).localeCompare(y.key + y.value))
+    return JSON.stringify({ type: 'headers', headers })
+  }
+  return JSON.stringify(a)
+}
+
 const updateServers = (updater: (current: McpServerConfig[]) => McpServerConfig[]) => {
-  const next = updater(useMcpServers.getState().servers)
+  const previous = useMcpServers.getState().servers
+  const next = updater(previous)
+  const prevAuth = new Map(previous.map((server) => [server.id, normalizeAuthForCompare(server.auth)]))
   persistServers(next)
   useMcpServers.setState({ servers: next })
+  const nextAuth = new Map(next.map((server) => [server.id, normalizeAuthForCompare(server.auth)]))
+  for (const id of new Set([...prevAuth.keys(), ...nextAuth.keys()])) {
+    if ((prevAuth.get(id) ?? normalizeAuthForCompare(undefined)) !== (nextAuth.get(id) ?? normalizeAuthForCompare(undefined))) {
+      touchCredential(`mcp:${id}`)
+    }
+  }
+  touchSettingsDomain('mcp')
+  emitSyncLocalChange('settings')
 }
 
 export const addMcpServer = (input: {
@@ -263,6 +289,7 @@ export const updateMcpServer = (
 }
 
 export const removeMcpServer = (serverId: string) => {
+  recordDeletedSettingItem('mcpServers', serverId)
   updateServers((current) => current.filter((item) => item.id !== serverId))
 }
 
@@ -318,3 +345,12 @@ export const replaceAllMcpServersForTest = (servers: McpServerConfig[]) => {
   persistServers(servers)
   useMcpServers.setState({ servers })
 }
+
+export const hydrateSyncedMcpServers = (servers: McpServerConfig[]) =>
+  withSyncSuppressed(() => {
+    const normalized = servers
+      .map(normalizeServerConfig)
+      .filter((item): item is McpServerConfig => item !== null)
+    persistServers(normalized)
+    useMcpServers.setState({ servers: normalized })
+  })

@@ -49,11 +49,21 @@ import { ProfileEditor } from './ProfileEditor.js'
 import { closeSettings, useSettingsDialog } from './settingsDialogState.js'
 import { BalanceCard } from '../../elsewhere/BalanceCard.js'
 import {
+  MemoryBackupView,
   MemoryDreamView,
   MemoryHomeView,
   MemoryNoteEditorView,
-  MemorySyncView,
 } from '../../elsewhere/memory/MemorySettingsViews.js'
+import {
+  getBackendDisplayName,
+  isBackendConfigured,
+  useCloudSyncStore,
+} from '../../elsewhere/sync/config.js'
+import {
+  CloudSyncBackendView,
+  CloudSyncEncryptionView,
+  CloudSyncHomeView,
+} from '../../elsewhere/sync/CloudSyncViews.js'
 import { useModelProviders } from '../../elsewhere/models/config.js'
 import {
   ModelManageView,
@@ -138,6 +148,9 @@ type Page =
   | 'memoryNote'
   | 'memoryDream'
   | 'memorySync'
+  | 'cloudSync'
+  | 'cloudSyncBackend'
+  | 'cloudSyncEncryption'
   | 'data'
   | 'export'
   | 'font'
@@ -166,6 +179,9 @@ const parentPage: Record<Page, Page | null> = {
   memoryNote: 'memory',
   memoryDream: 'memory',
   memorySync: 'memory',
+  cloudSync: 'root',
+  cloudSyncBackend: 'cloudSync',
+  cloudSyncEncryption: 'cloudSync',
   data: 'root',
   export: 'data',
   font: 'root',
@@ -327,6 +343,21 @@ const MicIcon = () => (
   </svg>
 )
 
+const CloudSyncIcon = () => (
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 18 18"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M5 13.75h8.25a2.75 2.75 0 0 0 .45-5.46 4.25 4.25 0 0 0-8.2-1.02A3.1 3.1 0 0 0 5 13.75Z" />
+  </svg>
+)
+
 const Info = ({ glyph = 'i' }: { glyph?: string }) => <span className={styles.info}>{glyph}</span>
 
 const Group = ({
@@ -484,7 +515,9 @@ export const AndroidSettings = ({ chatFrame }: { chatFrame: RefObject<HTMLDivEle
               ? 'prompts'
               : section === 'tools'
                 ? 'tools'
-                : section === 'voice'
+                : section === 'sync'
+                  ? 'cloudSync'
+                  : section === 'voice'
                   ? 'voiceTts'
                   : section === 'voiceAsr'
                     ? 'voiceAsr'
@@ -558,6 +591,11 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
   const [editingPromptId, setEditingPromptId] = useState<string | null>(null)
   const [memoryNotePath, setMemoryNotePath] = useState<string | null>(null)
   const [memoryNoteBackStack, setMemoryNoteBackStack] = useState<string[]>([])
+  const cloudSyncConfig = useCloudSyncStore((state) => state.config)
+  const cloudSyncNeedsUnlock = useCloudSyncStore((state) => state.needsUnlock)
+  const cloudSyncBackendLabel = cloudSyncConfig.enabled
+    ? getBackendDisplayName(cloudSyncConfig, tr, isBackendConfigured(cloudSyncConfig))
+    : tr('未开启', 'Off')
   const defaultPromptName =
     (defaultPresetId ? presets.find((item) => item.id === defaultPresetId)?.name : null) ??
     tr('无', 'None')
@@ -621,7 +659,12 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
     memory: tr('聊天记忆', 'Chat memory'),
     memoryNote: memoryNotePath ?? tr('新建笔记', 'New note'),
     memoryDream: tr('整理记忆', 'Organize memory'),
-    memorySync: tr('同步与备份', 'Sync & backup'),
+    memorySync: tr('导入与导出', 'Import & export'),
+    cloudSync: tr('云同步', 'Cloud sync'),
+    cloudSyncBackend: tr('存储服务', 'Storage service'),
+    cloudSyncEncryption: cloudSyncNeedsUnlock
+      ? tr('解锁云端数据', 'Unlock cloud data')
+      : tr('端到端加密', 'End-to-end encryption'),
     data: t('settingDialogAsideDataOptionLabel'),
     export: t('exportAllLabel'),
     font: t('settingsFontSize'),
@@ -938,6 +981,12 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
                 icon={<IconDataOutline16 />}
                 onClick={() => openPage('data')}
               />
+              <Row
+                label={labels.cloudSync}
+                value={cloudSyncBackendLabel}
+                icon={<CloudSyncIcon />}
+                onClick={() => openPage('cloudSync')}
+              />
             </Group>
             <Group label={t('settingsApp')}>
               <Row
@@ -1189,7 +1238,27 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
           />
         ) : null}
         {screen === 'memoryDream' ? <MemoryDreamView variant="android" /> : null}
-        {screen === 'memorySync' ? <MemorySyncView variant="android" /> : null}
+        {screen === 'memorySync' ? <MemoryBackupView variant="android" /> : null}
+        {screen === 'cloudSync' ? (
+          <CloudSyncHomeView
+            variant="android"
+            onOpenBackend={() => openPage('cloudSyncBackend')}
+            onOpenEncryption={() => openPage('cloudSyncEncryption')}
+          />
+        ) : null}
+        {screen === 'cloudSyncBackend' ? (
+          <CloudSyncBackendView
+            variant="android"
+            onSaved={back}
+            onNeedsUnlock={() => {
+              enterNext.current = true
+              setPage('cloudSyncEncryption')
+            }}
+          />
+        ) : null}
+        {screen === 'cloudSyncEncryption' ? (
+          <CloudSyncEncryptionView variant="android" onDone={back} />
+        ) : null}
         {screen === 'data' ? (
           <>
             <p className={styles.caption}>

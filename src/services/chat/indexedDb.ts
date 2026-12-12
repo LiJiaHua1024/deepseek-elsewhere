@@ -292,6 +292,24 @@ export const loadFile = (id: string): Promise<Blob | undefined> =>
     async (tx, { slot }) => (await tx.objectStore(slots[slot].files).get(id))?.blob
   )
 
+export const existingFileIds = async (ids: string[]): Promise<Set<string>> => {
+  const unique = [...new Set(ids)]
+  const found = new Set<string>()
+  if (unique.length === 0) {
+    return found
+  }
+  await withActive('readonly', async (tx, { slot }) => {
+    const store = tx.objectStore(slots[slot].files)
+    const keys = await Promise.all(unique.map((id) => store.getKey(id)))
+    keys.forEach((key, index) => {
+      if (key !== undefined) {
+        found.add(unique[index])
+      }
+    })
+  })
+  return found
+}
+
 const inactiveSlot = (slot: HistoryState['slot']) => (slot === 'primary' ? 'alternate' : 'primary')
 
 const clearSlot = (tx: HistoryTransaction<'readwrite'>, slot: HistoryState['slot']) =>

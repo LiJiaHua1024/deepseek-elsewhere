@@ -1,0 +1,530 @@
+.container {
+  --sync-surface: var(--settings-card, var(--dsw-alias-bg-layer-2, #ffffff));
+  --sync-bg: var(--settings-bg, var(--dsw-alias-bg-layer-1, #f8f8f8));
+  --sync-muted: var(--settings-muted, var(--dsw-alias-label-tertiary, #8c9097));
+  --sync-line: var(--settings-line, var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08)));
+  --sync-text: var(--dsw-alias-label-primary, #0f1115);
+  --sync-text-2: var(--dsw-alias-label-secondary, #5c6168);
+  --sync-brand: var(--dsw-alias-brand-primary, #4d6bfe);
+  --sync-brand-text: var(--dsw-alias-brand-text, #3964fe);
+  --sync-active-fill: var(--dsw-alias-button-ghost-active-fill, #edf3fe);
+  --sync-active-border: var(--dsw-alias-button-ghost-active-border, #b7c8fe);
+  --sync-green: var(--dsw-static-green-500, #22c55e);
+  --sync-amber-bg: var(--dsw-static-amber-100, rgb(254, 245, 231));
+  --sync-amber-text: var(--dsw-static-amber-600, rgb(221, 134, 41));
+  --sync-error: var(--dsw-alias-state-error-primary, #dc2626);
+
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--sync-text);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+[data-ds-dark-theme] .container {
+  --sync-green: var(--dsw-static-green-400, #4ed17e);
+  --sync-amber-bg: var(--dsw-static-amber-900, rgb(39, 36, 31));
+  --sync-amber-text: var(--dsw-static-amber-400, rgb(247, 173, 49));
+}
+
+.androidContainer {
+  gap: 14px;
+}
+
+.card {
+  border: 1px solid var(--sync-line);
+  border-radius: 14px;
+  background: var(--sync-surface);
+  overflow: hidden;
+}
+
+.cardPadded {
+  border: 1px solid var(--sync-line);
+  border-radius: 14px;
+  background: var(--sync-surface);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sectionTitle {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--sync-muted);
+  padding: 0 4px;
+  margin-bottom: -6px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--sync-text);
+  font: inherit;
+  text-align: left;
+  box-sizing: border-box;
+
+  & + & {
+    border-top: 1px solid var(--sync-line);
+  }
+}
+
+button.row {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.03));
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rowLabel {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--sync-text);
+}
+
+.rowSub {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--sync-muted);
+}
+
+.rowRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--sync-muted);
+}
+
+.valueGreen {
+  color: var(--sync-green);
+  font-weight: 500;
+}
+
+.valueAmber {
+  color: var(--sync-amber-text);
+  font-weight: 500;
+}
+
+.chevron {
+  display: inline-flex;
+  color: var(--sync-muted);
+}
+
+.syncPanel {
+  border-top: 1px solid var(--sync-line);
+  padding: 12px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.statusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.statusLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--sync-text-2);
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--sync-muted);
+}
+
+.statusDotOk {
+  background: var(--sync-green);
+}
+
+.statusDotBusy {
+  background: var(--sync-brand);
+}
+
+.statusDotWarn {
+  background: var(--sync-amber-text);
+}
+
+.statusDotErr {
+  background: var(--sync-error);
+}
+
+.statusCount {
+  flex-shrink: 0;
+  color: var(--sync-muted);
+  font-size: 12px;
+}
+
+.errorNote {
+  font-size: 12px;
+  color: var(--sync-error);
+  word-break: break-word;
+}
+
+.noticeCard {
+  border: 1px solid var(--sync-active-border);
+  border-radius: 14px;
+  background: var(--sync-active-fill);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.noticeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.noticeTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--sync-text);
+}
+
+.noticeDismiss {
+  border: 0;
+  background: transparent;
+  color: var(--sync-brand-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+
+.noticeBody {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--sync-text-2);
+}
+
+.primaryButton {
+  width: 100%;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--sync-brand);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.secondaryButton {
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--sync-line);
+  border-radius: 10px;
+  background: var(--sync-surface);
+  color: var(--sync-text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.dangerCardButton {
+  width: 100%;
+  height: 46px;
+  border: 1px solid var(--sync-line);
+  border-radius: 14px;
+  background: var(--sync-surface);
+  color: var(--sync-error);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--sync-line);
+  background: var(--sync-surface);
+}
+
+.segmentButton {
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sync-text-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.segmentButtonActive {
+  background: var(--sync-active-fill);
+  border-color: var(--sync-active-border);
+  color: var(--sync-brand-text);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--sync-line);
+  background: transparent;
+  color: var(--sync-text-2);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.pillActive {
+  background: var(--sync-active-fill);
+  border-color: var(--sync-active-border);
+  color: var(--sync-brand-text);
+  font-weight: 500;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--sync-text-2);
+}
+
+.fieldRow {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 10px;
+}
+
+.input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--sync-line);
+  background: var(--sync-bg);
+  color: var(--sync-text);
+  font: inherit;
+  font-size: 13.5px;
+  box-sizing: border-box;
+
+  &:focus {
+    outline: none;
+    border-color: var(--sync-brand);
+  }
+}
+
+.inputInvalid {
+  border-color: var(--sync-error);
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 2px;
+  font-size: 13.5px;
+  color: var(--sync-text);
+}
+
+.amberBox {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--sync-amber-bg);
+  color: var(--sync-amber-text);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.greenStatusCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--sync-line);
+  background: var(--sync-surface);
+  color: var(--sync-green);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.dualButtons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.strengthBars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.strengthBar {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--sync-line);
+}
+
+.strengthWeak {
+  background: var(--sync-error);
+}
+
+.strengthMedium {
+  background: var(--sync-amber-text);
+}
+
+.strengthStrong {
+  background: var(--sync-green);
+}
+
+.feedbackOk {
+  font-size: 12.5px;
+  color: var(--sync-green);
+}
+
+.feedbackError {
+  font-size: 12.5px;
+  color: var(--sync-error);
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.backButton {
+  border: 0;
+  background: transparent;
+  color: var(--sync-brand-text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 4px 6px 4px 0;
+  cursor: pointer;
+}
+
+.topBarTitle {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--sync-text);
+}
+
+.cardHeading {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--sync-text);
+}
+
+.cardIntro {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--sync-muted);
+}
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.confirmDialog {
+  width: 100%;
+  max-width: 360px;
+  border-radius: 16px;
+  background: var(--sync-surface);
+  border: 1px solid var(--sync-line);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--sync-text);
+}
+
+.confirmActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.restoreModal {
+  width: min(460px, 92vw);
+}

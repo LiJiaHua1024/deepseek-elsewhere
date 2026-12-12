@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { emitSyncLocalChange, touchSettingsDomain, withSyncSuppressed } from './sync/events.js'
 
 const SHOW_USAGE_IN_CHAT_KEY = 'elsewhere:show-usage-in-chat'
 const TITLE_MODEL_KEY = 'elsewhere:title-model'
@@ -68,6 +69,8 @@ export const useElsewherePrefs = create<ElsewherePrefsState>(() => ({
 export const setShowUsageInChat = (showUsageInChat: boolean) => {
   writeBoolPref(SHOW_USAGE_IN_CHAT_KEY, showUsageInChat)
   useElsewherePrefs.setState({ showUsageInChat })
+  touchSettingsDomain('prefs')
+  emitSyncLocalChange('settings')
 }
 
 export const setTitleModel = (model: string) => {
@@ -82,6 +85,8 @@ export const setTitleModel = (model: string) => {
     // 隐私模式或存储受限时仍更新内存态
   }
   useElsewherePrefs.setState({ titleModel })
+  touchSettingsDomain('prefs')
+  emitSyncLocalChange('settings')
 }
 
 export const setBackgroundKeepAlive = (backgroundKeepAlive: boolean) => {
@@ -102,6 +107,8 @@ export const setNotificationPermissionAsked = (notificationPermissionAsked: bool
 export const setSliceLongImage = (sliceLongImage: boolean) => {
   writeBoolPref(SLICE_LONG_IMAGE_KEY, sliceLongImage)
   useElsewherePrefs.setState({ sliceLongImage })
+  touchSettingsDomain('prefs')
+  emitSyncLocalChange('settings')
 }
 
 export const setCustomPdfMode = (customPdfMode: 'auto' | 'local') => {
@@ -111,4 +118,27 @@ export const setCustomPdfMode = (customPdfMode: 'auto' | 'local') => {
     // 隐私模式或存储受限时仍更新内存态
   }
   useElsewherePrefs.setState({ customPdfMode })
+  touchSettingsDomain('prefs')
+  emitSyncLocalChange('settings')
 }
+
+export const hydrateSyncedPrefs = (patch: {
+  showUsageInChat?: boolean
+  titleModel?: string
+  sliceLongImage?: boolean
+  customPdfMode?: 'auto' | 'local'
+}) =>
+  withSyncSuppressed(() => {
+    if (patch.showUsageInChat !== undefined) {
+      setShowUsageInChat(patch.showUsageInChat)
+    }
+    if (patch.titleModel !== undefined) {
+      setTitleModel(patch.titleModel)
+    }
+    if (patch.sliceLongImage !== undefined) {
+      setSliceLongImage(patch.sliceLongImage)
+    }
+    if (patch.customPdfMode !== undefined) {
+      setCustomPdfMode(patch.customPdfMode)
+    }
+  })

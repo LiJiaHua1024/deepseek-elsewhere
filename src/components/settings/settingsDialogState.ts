@@ -6,6 +6,7 @@ export type SettingsSection =
   | 'models'
   | 'prompts'
   | 'memory'
+  | 'sync'
   | 'voice'
   | 'voiceAsr'
   | 'data'

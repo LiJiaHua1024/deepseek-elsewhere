@@ -2,6 +2,12 @@ import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import { createBuiltinPromptPresets } from './presets.js'
 import type { SessionPromptOverride, SystemPromptPreset } from './types.js'
+import {
+  emitSyncLocalChange,
+  recordDeletedSettingItem,
+  touchSettingsDomain,
+  withSyncSuppressed,
+} from '../sync/events.js'
 
 const STORAGE_KEY = 'elsewhere:system-prompts-v1'
 
@@ -103,6 +109,8 @@ const commitPrompts = (defaultPresetId: string | null, presets: SystemPromptPres
     presets,
   })
   useSystemPrompts.setState({ defaultPresetId: validDefault, presets })
+  touchSettingsDomain('prompts')
+  emitSyncLocalChange('settings')
 }
 
 export const setDefaultPromptPreset = (presetId: string | null) => {
@@ -165,9 +173,21 @@ export const deletePromptPreset = (id: string): boolean => {
   if (next.length === presets.length) {
     return false
   }
+  recordDeletedSettingItem('presets', id)
   commitPrompts(defaultPresetId === id ? null : defaultPresetId, next)
   return true
 }
+
+export const hydrateSyncedPrompts = (
+  defaultPresetId: string | null,
+  presets: readonly SystemPromptPreset[]
+) =>
+  withSyncSuppressed(() => {
+    const normalized = presets
+      .map(normalizePreset)
+      .filter((item): item is SystemPromptPreset => item !== null)
+    commitPrompts(defaultPresetId, normalized)
+  })
 
 export const resolveEffectivePrompt = (
   presets: readonly SystemPromptPreset[],

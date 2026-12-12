@@ -7,11 +7,8 @@ import { useElsewhereLocale, useText, type TextPicker } from '../text.js'
 import { exportMemoryArchive, parseMemoryArchiveBytes, planMemoryArchiveMerge } from './archive.js'
 import { applyDreamProposals, listUndreamedSessions, runDreaming } from './dreaming.js'
 import type { DreamSessionCandidate } from './dreaming.js'
-import { runMemoryGithubSync, testGithubConnection } from './github.js'
-import { performHttpRequest } from '../search/http.js'
 import {
   formatLocalDate,
-  getMemorySecret,
   initMemoryStore,
   normalizeMemoryPath,
   parseSourceMeta,
@@ -19,7 +16,6 @@ import {
   replaceMemoryNotes,
   resolveWikiTarget,
   saveMemoryNote,
-  setMemorySecret,
   sortedMemoryNotes,
   stripMarkdownExtension,
   updateMemoryConfig,
@@ -97,8 +93,6 @@ export const MemoryHomeView = ({
   const locale = useElsewhereLocale()
   const ready = useMemoryStore((state) => state.ready)
   const enabled = useMemoryStore((state) => state.config.enabled)
-  const syncMode = useMemoryStore((state) => state.config.syncMode)
-  const lastSyncStatus = useMemoryStore((state) => state.config.lastSyncStatus)
   const notesRecord = useMemoryStore((state) => state.notes)
   const dreamedSessions = useMemoryStore((state) => state.dreamedSessions)
   const sessions = useChatStore((state) => state.sessions)
@@ -170,14 +164,9 @@ export const MemoryHomeView = ({
           </span>
         </button>
         <button type="button" className={styles.actionRow} onClick={onOpenSync}>
-          <span>{tx('同步与备份', 'Sync & backup')}</span>
+          <span>{tx('导入与导出', 'Import & export')}</span>
           <span className={styles.actionMeta}>
-            {syncMode === 'github'
-              ? lastSyncStatus === 'conflict'
-                ? tx('有冲突', 'Conflicts')
-                : 'GitHub'
-              : tx('仅本地', 'Local only')}
-            <span aria-hidden="true"> ›</span>
+            <span aria-hidden="true">›</span>
           </span>
         </button>
       </div>
@@ -722,11 +711,9 @@ export const MemoryDreamView = ({ variant }: { variant: Variant }) => {
   )
 }
 
-export const MemorySyncView = ({ variant }: { variant: Variant }) => {
+export const MemoryBackupView = ({ variant }: { variant: Variant }) => {
   const tx = useText()
-  const config = useMemoryStore((state) => state.config)
   const notes = useMemoryStore((state) => state.notes)
-  const [token, setToken] = useState(() => getMemorySecret())
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge')
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -734,57 +721,6 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
   useEffect(() => {
     void initMemoryStore()
   }, [])
-
-  const persistToken = (value: string) => {
-    setToken(value)
-    setMemorySecret(value)
-  }
-
-  const runTest = async () => {
-    setStatus({ kind: 'busy', message: tx('正在测试连接…', 'Testing connection…') })
-    try {
-      const name = await testGithubConnection(performHttpRequest, {
-        repo: config.githubRepo,
-        branch: config.githubBranch,
-        token,
-      })
-      setStatus({
-        kind: 'ok',
-        message: tx('连接正常：{name}', 'Connected: {name}', { name }),
-      })
-    } catch (error) {
-      setStatus({
-        kind: 'error',
-        message: error instanceof Error ? error.message : String(error),
-      })
-    }
-  }
-
-  const runSync = async () => {
-    setStatus({ kind: 'busy', message: tx('正在同步…', 'Syncing…') })
-    try {
-      const result = await runMemoryGithubSync({ transport: performHttpRequest })
-      const parts = [
-        tx('上传 {count}', '{count} pushed', { count: result.pushed }),
-        tx('拉取 {count}', '{count} pulled', { count: result.pulled }),
-      ]
-      if (result.conflicts.length > 0) {
-        parts.push(
-          tx('{count} 个冲突副本', '{count} conflict copies', {
-            count: result.conflicts.length,
-          })
-        )
-      }
-      setStatus({
-        kind: result.conflicts.length > 0 ? 'error' : 'ok',
-        message: parts.join(' · '),
-      })
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      updateMemoryConfig({ lastSyncStatus: 'error', lastSyncError: message })
-      setStatus({ kind: 'error', message })
-    }
-  }
 
   const exportNotes = async () => {
     setStatus({ kind: 'busy', message: tx('正在导出…', 'Exporting…') })
@@ -843,83 +779,6 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
   return (
     <div className={clsx(styles.container, variant === 'android' && styles.androidContainer)}>
       <div className={styles.cardPadded}>
-        <div className={styles.cardTitle}>{tx('同步方式', 'Sync method')}</div>
-        <div className={clsx(styles.segmentedSmall, styles.syncModeControls)}>
-          {(['local', 'github'] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              className={clsx(styles.segmentButton, config.syncMode === mode && styles.segmentButtonOn)}
-              onClick={() => updateMemoryConfig({ syncMode: mode })}
-            >
-              {mode === 'local' ? tx('仅本地', 'Local only') : 'GitHub'}
-            </button>
-          ))}
-        </div>
-        {config.syncMode === 'github' ? (
-          <div className={styles.githubForm}>
-            <label className={styles.fieldLabel}>
-              {tx('仓库', 'Repository')}
-              <input
-                className={styles.input}
-                value={config.githubRepo}
-                placeholder="owner/memory-repo"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                onChange={(event) => updateMemoryConfig({ githubRepo: event.target.value })}
-              />
-            </label>
-            <label className={styles.fieldLabel}>
-              {tx('分支', 'Branch')}
-              <input
-                className={styles.input}
-                value={config.githubBranch}
-                placeholder="main"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                onChange={(event) =>
-                  updateMemoryConfig({ githubBranch: event.target.value || 'main' })
-                }
-              />
-            </label>
-            <label className={styles.fieldLabel}>
-              Personal Access Token
-              <input
-                className={styles.input}
-                type="password"
-                value={token}
-                placeholder="github_pat_…"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                onChange={(event) => persistToken(event.target.value)}
-              />
-            </label>
-            <div className={styles.bottomActions}>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                disabled={status.kind === 'busy'}
-                onClick={() => void runTest()}
-              >
-                {tx('测试连接', 'Test connection')}
-              </button>
-              <button
-                type="button"
-                className={styles.primaryButton}
-                disabled={status.kind === 'busy'}
-                onClick={() => void runSync()}
-              >
-                {tx('立即同步', 'Sync now')}
-              </button>
-            </div>
-          </div>
-        ) : null}
-      </div>
-
-      <div className={styles.cardPadded}>
         <div className={styles.cardTitle}>{tx('压缩包备份', 'ZIP backup')}</div>
         <div className={styles.zipModeSection}>
           <div className={styles.zipModeLabel}>{tx('导入方式', 'Import mode')}</div>
@@ -968,6 +827,7 @@ export const MemorySyncView = ({ variant }: { variant: Variant }) => {
 }
 
 export const MemorySettings = () => {
+  const tx = useText()
   const [view, setView] = useState<'home' | 'note' | 'dream' | 'sync'>('home')
   const [notePath, setNotePath] = useState<string | null>(null)
   const [noteBackStack, setNoteBackStack] = useState<string[]>([])
@@ -1004,10 +864,30 @@ export const MemorySettings = () => {
     )
   }
   if (view === 'dream') {
-    return <MemoryDreamView variant="web" />
+    return (
+      <>
+        <div className={styles.editorTopbar}>
+          <button type="button" className={styles.backButton} onClick={() => setView('home')}>
+            ‹ {tx('返回', 'Back')}
+          </button>
+          <span className={styles.editorPathTitle}>{tx('整理记忆', 'Organize memory')}</span>
+        </div>
+        <MemoryDreamView variant="web" />
+      </>
+    )
   }
   if (view === 'sync') {
-    return <MemorySyncView variant="web" />
+    return (
+      <>
+        <div className={styles.editorTopbar}>
+          <button type="button" className={styles.backButton} onClick={() => setView('home')}>
+            ‹ {tx('返回', 'Back')}
+          </button>
+          <span className={styles.editorPathTitle}>{tx('导入与导出', 'Import & export')}</span>
+        </div>
+        <MemoryBackupView variant="web" />
+      </>
+    )
   }
   return (
     <MemoryHomeView

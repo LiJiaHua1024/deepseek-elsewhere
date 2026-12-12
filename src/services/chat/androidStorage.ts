@@ -827,6 +827,27 @@ export const loadSessionSummaries = () => run(collectSummaries)
 export const loadSession = (id: string) => run(() => readSession(id))
 export const saveSession = (session: Session, files?: StoredFile[]) =>
   run(() => write({ sessions: [session], files }))
+export const saveFiles = (files: StoredFile[]) => run(() => write({ files }))
+export const existingFileIds = async (ids: string[]): Promise<Set<string>> => {
+  const unique = [...new Set(ids)]
+  const found = new Set<string>()
+  if (unique.length === 0) {
+    return found
+  }
+  await run(async () => {
+    for (let i = 0; i < unique.length; i += 256) {
+      const batch = unique.slice(i, i + 256)
+      const rows = await request<[string, string][]>('fileTypes', {
+        ids: batch,
+        includeStaged: false,
+      })
+      for (const [id] of rows) {
+        found.add(id)
+      }
+    }
+  })
+  return found
+}
 export const renameSession = (id: string, title: string) =>
   run(async () => {
     const session = await readSession(id)

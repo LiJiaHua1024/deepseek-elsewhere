@@ -19,6 +19,7 @@ import {
   setDreamedSessions,
   setLastDreamApplied,
 } from './db.js'
+import { emitSyncLocalChange, runWithSyncSuppressed } from '../sync/events.js'
 
 export const MEMORY_CONFIG_STORAGE_KEY = 'elsewhere:memory-config-v1'
 export const MEMORY_SECRET_STORAGE_KEY = 'elsewhere:memory-sync-secret-v1'
@@ -264,11 +265,15 @@ export const initMemoryStore = async (): Promise<void> => {
 export const ensureMemoryReady = () => void initMemoryStore()
 
 export const updateMemoryConfig = (patch: Partial<MemoryConfig>) => {
-  const config = { ...getMemory().config, ...patch }
+  const prev = getMemory().config
+  const config = { ...prev, ...patch }
   persistConfig(config)
   setMemory({ config })
   if (patch.enabled === true && !getMemory().notes['MEMORY.md']) {
     void saveMemoryNote('MEMORY.md', INITIAL_MEMORY_MD, { initialize: true })
+  }
+  if (patch.enabled !== undefined && patch.enabled !== prev.enabled) {
+    emitSyncLocalChange('memory')
   }
 }
 
@@ -342,6 +347,7 @@ export const saveMemoryNote = async (
   }
   await putMemoryNote(note)
   setNoteState(note)
+  emitSyncLocalChange('memory')
   return note
 }
 
@@ -353,6 +359,7 @@ export const upsertMemoryNote = async (note: MemoryNote) => {
   const next = { ...note, path: normalized, content: normalizeNewlines(note.content) }
   await putMemoryNote(next)
   setNoteState(next)
+  emitSyncLocalChange('memory')
   return next
 }
 
@@ -366,6 +373,7 @@ export const replaceMemoryNotes = async (notes: readonly MemoryNote[]) => {
     .filter((note): note is MemoryNote => note !== null)
   await putMemoryNotes(normalized)
   setMemory({ notes: Object.fromEntries(normalized.map((note) => [note.path, note])) })
+  emitSyncLocalChange('memory')
 }
 
 export const removeMemoryNote = async (rawPath: string): Promise<boolean> => {
@@ -387,6 +395,7 @@ export const removeMemoryNote = async (rawPath: string): Promise<boolean> => {
   ]
   await setDeletedMemoryPaths(deletedPaths)
   setMemory({ deletedPaths })
+  emitSyncLocalChange('memory')
   return true
 }
 
@@ -404,7 +413,56 @@ export const markDreamedSessions = async (watermarks: Record<string, number>) =>
   const dreamedSessions = { ...getMemory().dreamedSessions, ...watermarks }
   await setDreamedSessions(dreamedSessions)
   setMemory({ dreamedSessions })
+  emitSyncLocalChange('memory')
 }
+
+export const hydrateMemoryFromSync = async ({
+  enabled,
+  upserts = [],
+  deletePaths = [],
+  deleteCutoffs,
+  clearTombstones = [],
+  dreamedSessions,
+}: {
+  enabled?: boolean
+  upserts?: readonly MemoryNote[]
+  deletePaths?: readonly string[]
+  deleteCutoffs?: Readonly<Record<string, number>>
+  clearTombstones?: readonly string[]
+  dreamedSessions?: Record<string, number>
+}) =>
+  runWithSyncSuppressed(async () => {
+    await initMemoryStore()
+    if (enabled !== undefined && enabled !== getMemory().config.enabled) {
+      updateMemoryConfig({ enabled })
+    }
+    for (const note of upserts) {
+      await upsertMemoryNote(note)
+    }
+    for (const rawPath of deletePaths) {
+      const normalized = normalizeMemoryPath(rawPath)
+      if (normalized && normalized !== 'MEMORY.md') {
+        // 规划后的本地新编辑不被过期删除覆盖
+        const cutoff = deleteCutoffs?.[normalized] ?? deleteCutoffs?.[rawPath]
+        if (cutoff !== undefined && (getMemory().notes[normalized]?.updatedAt ?? 0) > cutoff) {
+          continue
+        }
+        await deleteMemoryNote(normalized)
+        removeNoteState(normalized)
+      }
+    }
+    if (clearTombstones.length > 0) {
+      await restoreMemoryTombstones(clearTombstones)
+    }
+    if (dreamedSessions) {
+      const merged = { ...getMemory().dreamedSessions }
+      for (const [k, v] of Object.entries(dreamedSessions)) {
+        merged[k] = Math.max(merged[k] ?? 0, v)
+      }
+      await setDreamedSessions(merged)
+      setMemory({ dreamedSessions: merged })
+    }
+  })
 
 export const saveLastDreamApplied = async (value: MemoryDreamRun | null) => {
   await setLastDreamApplied(value)

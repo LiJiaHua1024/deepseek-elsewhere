@@ -145,7 +145,11 @@ export type Session = {
   reasoningEffort?: ReasoningEffort
   /** 会话级记忆开关；缺省按全局开关处理。 */
   memoryEnabled?: boolean
+  /** 会话级偏好键的逐键编辑时间戳；不依赖 updatedAt，避免扰动排序与墓碑语义。 */
+  sessionSettingsUpdatedAt?: Partial<Record<SessionSettingKey, number>>
 }
+
+export type SessionSettingKey = 'modelRef' | 'promptOverride' | 'reasoningEffort' | 'memoryEnabled'
 
 /** 会话列表元数据；消息只在打开会话时加载。 */
 export type SessionSummary = Pick<Session, 'id' | 'title' | 'createdAt' | 'updatedAt'>

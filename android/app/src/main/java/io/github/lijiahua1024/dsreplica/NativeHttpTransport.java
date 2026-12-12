@@ -1,10 +1,14 @@
 package io.github.lijiahua1024.dsreplica;
 
+import android.util.Base64;
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.URI;
 import java.nio.charset.Charset;
 import java.nio.charset.IllegalCharsetNameException;
@@ -20,6 +24,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLPeerUnverifiedException;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -30,6 +38,7 @@ final class NativeHttpTransport {
     private static final int MAX_TIMEOUT_MS = 120_000;
     private static final int MAX_REDIRECTS = 5;
     private static final int MAX_BODY_BYTES = 2 * 1024 * 1024;
+    private static final int MAX_BINARY_BODY_BYTES = 32 * 1024 * 1024;
     private static final String DEFAULT_USER_AGENT =
         "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
 
@@ -48,14 +57,33 @@ final class NativeHttpTransport {
                 return false;
             }
             String method = payload.optString("method", "GET").toUpperCase(Locale.ROOT);
-            if (!"GET".equals(method) && !"POST".equals(method) && !"PUT".equals(method) && !"PATCH".equals(method) && !"DELETE".equals(method)) {
+            if (!"GET".equals(method)
+                    && !"HEAD".equals(method)
+                    && !"POST".equals(method)
+                    && !"PUT".equals(method)
+                    && !"PATCH".equals(method)
+                    && !"DELETE".equals(method)
+                    && !"MKCOL".equals(method)) {
                 return false;
             }
             int timeoutMs = payload.has("timeoutMs")
                 ? Math.max(MIN_TIMEOUT_MS, Math.min(MAX_TIMEOUT_MS, payload.optInt("timeoutMs", DEFAULT_TIMEOUT_MS)))
                 : DEFAULT_TIMEOUT_MS;
+            String bodyBase64 = payload.isNull("bodyBase64") ? null : payload.optString("bodyBase64", null);
             String body = payload.isNull("body") ? null : payload.optString("body", null);
-            byte[] bodyBytes = body != null ? body.getBytes(StandardCharsets.UTF_8) : null;
+            final byte[] bodyBytes;
+            if (!"GET".equals(method) && !"HEAD".equals(method)) {
+                if (bodyBase64 != null) {
+                    bodyBytes = bodyBase64.isEmpty() ? new byte[0] : Base64.decode(bodyBase64, Base64.DEFAULT);
+                } else if (body != null) {
+                    bodyBytes = body.getBytes(StandardCharsets.UTF_8);
+                } else {
+                    bodyBytes = null;
+                }
+            } else {
+                bodyBytes = null;
+            }
+            boolean binaryResponse = "base64".equalsIgnoreCase(payload.optString("responseEncoding", "text"));
             List<HeaderEntry> headers = parseHeaders(payload.optJSONObject("headers"));
 
             Call call = new Call();
@@ -63,7 +91,7 @@ final class NativeHttpTransport {
             if (previous != null) {
                 return false;
             }
-            workers.execute(() -> run(requestId, call, initialUri, method, headers, bodyBytes, timeoutMs, emit));
+            workers.execute(() -> run(requestId, call, initialUri, method, headers, bodyBytes, timeoutMs, binaryResponse, emit));
             return true;
         } catch (JSONException | IllegalArgumentException ignored) {
             return false;
@@ -116,7 +144,7 @@ final class NativeHttpTransport {
             if (previous != null) {
                 return false;
             }
-            workers.execute(() -> run(requestId, call, initialUri, "POST", headers, bodyBytes, timeoutMs, emit));
+            workers.execute(() -> run(requestId, call, initialUri, "POST", headers, bodyBytes, timeoutMs, false, emit));
             return true;
         } catch (JSONException | IOException | IllegalArgumentException ignored) {
             return false;
@@ -167,18 +195,53 @@ final class NativeHttpTransport {
         List<HeaderEntry> headers,
         byte[] initialBody,
         int timeoutMs,
+        boolean binaryResponse,
         Consumer<String> emit
     ) {
         URI currentUri = initialUri;
         String currentMethod = initialMethod;
         byte[] currentBody = initialBody;
         int redirects = 0;
+        int maxBytes = binaryResponse ? MAX_BINARY_BODY_BYTES : MAX_BODY_BYTES;
         HttpURLConnection conn = null;
         try {
             while (true) {
                 if (call.cancelled) {
                     return;
                 }
+                boolean hostChanged = !sameOrigin(initialUri, currentUri);
+                if ("MKCOL".equals(currentMethod)) {
+                    RawHttpResult raw = executeSocketHop(call, currentUri, currentMethod, headers, hostChanged, currentBody, timeoutMs, maxBytes);
+                    if (call.cancelled) {
+                        return;
+                    }
+                    if (isRedirect(raw.status)) {
+                        if (redirects >= MAX_REDIRECTS) {
+                            emitError(requestId, "Too many redirects", emit);
+                            return;
+                        }
+                        String location = raw.headers.optString("location", "");
+                        if (location.isEmpty()) {
+                            emitError(requestId, "Redirect missing Location header", emit);
+                            return;
+                        }
+                        URI nextUri = parseWebUri(currentUri.resolve(location).toString());
+                        if (nextUri == null) {
+                            emitError(requestId, "Invalid redirect target", emit);
+                            return;
+                        }
+                        if (raw.status == 303 || ((raw.status == 301 || raw.status == 302) && "POST".equals(currentMethod))) {
+                            currentMethod = "GET";
+                            currentBody = null;
+                        }
+                        currentUri = nextUri;
+                        redirects++;
+                        continue;
+                    }
+                    emitBodyResult(requestId, raw.status, raw.contentType, raw.headers, raw.bytes, raw.truncated, binaryResponse, emit);
+                    return;
+                }
+
                 conn = (HttpURLConnection) currentUri.toURL().openConnection();
                 call.connection = conn;
                 if (call.cancelled) {
@@ -189,7 +252,6 @@ final class NativeHttpTransport {
                 conn.setReadTimeout(timeoutMs);
                 conn.setRequestMethod(currentMethod);
 
-                boolean hostChanged = !sameOrigin(initialUri, currentUri);
                 boolean hasUserAgent = false;
                 for (HeaderEntry entry : headers) {
                     String lower = entry.name.toLowerCase(Locale.ROOT);
@@ -208,7 +270,7 @@ final class NativeHttpTransport {
                     conn.setRequestProperty("User-Agent", DEFAULT_USER_AGENT);
                 }
 
-                if (!"GET".equals(currentMethod) && currentBody != null) {
+                if (!"GET".equals(currentMethod) && !"HEAD".equals(currentMethod) && currentBody != null) {
                     byte[] data = currentBody;
                     conn.setDoOutput(true);
                     conn.setFixedLengthStreamingMode(data.length);
@@ -256,26 +318,28 @@ final class NativeHttpTransport {
                 String contentType = conn.getContentType();
                 JSONObject responseHeaders = collectResponseHeaders(conn);
                 boolean truncated = false;
-                String text = "";
-                try (InputStream input = status >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
-                    if (input != null) {
-                        ByteArrayOutputStream output = new ByteArrayOutputStream();
-                        byte[] buffer = new byte[8192];
-                        int total = 0;
-                        int count;
-                        while (!call.cancelled && total < MAX_BODY_BYTES
-                                && (count = input.read(buffer, 0, Math.min(buffer.length, MAX_BODY_BYTES - total))) != -1) {
-                            output.write(buffer, 0, count);
-                            total += count;
+                byte[] responseBytes = new byte[0];
+                if (!"HEAD".equals(currentMethod)) {
+                    try (InputStream input = status >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
+                        if (input != null) {
+                            ByteArrayOutputStream output = new ByteArrayOutputStream();
+                            byte[] buffer = new byte[8192];
+                            int total = 0;
+                            int count;
+                            while (!call.cancelled && total < maxBytes
+                                    && (count = input.read(buffer, 0, Math.min(buffer.length, maxBytes - total))) != -1) {
+                                output.write(buffer, 0, count);
+                                total += count;
+                            }
+                            if (!call.cancelled && total == maxBytes && input.read() != -1) {
+                                truncated = true;
+                            }
+                            responseBytes = output.toByteArray();
                         }
-                        if (!call.cancelled && total == MAX_BODY_BYTES && input.read() != -1) {
-                            truncated = true;
-                        }
-                        text = new String(output.toByteArray(), resolveCharset(contentType));
                     }
                 }
                 if (!call.cancelled) {
-                    emitResponse(requestId, status >= 200 && status < 300, status, contentType, responseHeaders, text, truncated, emit);
+                    emitBodyResult(requestId, status, contentType, responseHeaders, responseBytes, truncated, binaryResponse, emit);
                 }
                 return;
             }
@@ -292,6 +356,224 @@ final class NativeHttpTransport {
         }
     }
 
+    private RawHttpResult executeSocketHop(
+        Call call,
+        URI uri,
+        String method,
+        List<HeaderEntry> headers,
+        boolean hostChanged,
+        byte[] body,
+        int timeoutMs,
+        int maxBytes
+    ) throws IOException {
+        boolean https = "https".equalsIgnoreCase(uri.getScheme());
+        String host = uri.getHost();
+        int port = effectivePort(uri);
+        Socket rawSocket = new Socket();
+        Socket active = rawSocket;
+        call.socket = rawSocket;
+        try {
+            rawSocket.connect(new InetSocketAddress(host, port), timeoutMs);
+            rawSocket.setSoTimeout(timeoutMs);
+            if (https) {
+                SSLSocket ssl = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault())
+                    .createSocket(rawSocket, host, port, true);
+                active = ssl;
+                call.socket = ssl;
+                ssl.setSoTimeout(timeoutMs);
+                ssl.startHandshake();
+                if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, ssl.getSession())) {
+                    throw new SSLPeerUnverifiedException("Hostname " + host + " not verified");
+                }
+            }
+            String path = uri.getRawPath();
+            if (path == null || path.isEmpty()) path = "/";
+            if (uri.getRawQuery() != null) path += "?" + uri.getRawQuery();
+            StringBuilder req = new StringBuilder();
+            req.append(method).append(' ').append(path).append(" HTTP/1.1\r\n");
+            boolean hasHost = false;
+            boolean hasUserAgent = false;
+            for (HeaderEntry entry : headers) {
+                String lower = entry.name.toLowerCase(Locale.ROOT);
+                if ("accept-encoding".equals(lower) || "connection".equals(lower) || "content-length".equals(lower)) {
+                    continue;
+                }
+                if (hostChanged && isSensitiveHeader(lower)) {
+                    continue;
+                }
+                if ("host".equals(lower)) hasHost = true;
+                if ("user-agent".equals(lower)) hasUserAgent = true;
+                req.append(entry.name.replace("\r", "").replace("\n", ""))
+                    .append(": ")
+                    .append(entry.value.replace("\r", "").replace("\n", ""))
+                    .append("\r\n");
+            }
+            if (!hasHost) {
+                String hostHeader = uri.getPort() != -1 ? host + ":" + uri.getPort() : host;
+                req.append("Host: ").append(hostHeader).append("\r\n");
+            }
+            if (!hasUserAgent) {
+                req.append("User-Agent: ").append(DEFAULT_USER_AGENT).append("\r\n");
+            }
+            req.append("Connection: close\r\n");
+            if (body != null && !"GET".equals(method) && !"HEAD".equals(method)) {
+                req.append("Content-Length: ").append(body.length).append("\r\n");
+            }
+            req.append("\r\n");
+
+            OutputStream out = active.getOutputStream();
+            out.write(req.toString().getBytes(StandardCharsets.ISO_8859_1));
+            if (body != null && body.length > 0 && !"GET".equals(method) && !"HEAD".equals(method)) {
+                out.write(body);
+            }
+            out.flush();
+
+            BufferedInputStream in = new BufferedInputStream(active.getInputStream());
+            String statusLine = readAsciiLine(in);
+            if (statusLine == null || !statusLine.startsWith("HTTP/")) {
+                throw new IOException("Invalid HTTP response");
+            }
+            String[] statusParts = statusLine.split(" ", 3);
+            int status = statusParts.length >= 2 ? Integer.parseInt(statusParts[1]) : 0;
+            JSONObject responseHeaders = new JSONObject();
+            String contentType = "";
+            int contentLength = -1;
+            boolean chunked = false;
+            String line;
+            while ((line = readAsciiLine(in)) != null && !line.isEmpty()) {
+                int colon = line.indexOf(':');
+                if (colon <= 0) continue;
+                String name = line.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+                String value = line.substring(colon + 1).trim();
+                try {
+                    String prev = responseHeaders.optString(name, null);
+                    responseHeaders.put(name, prev != null && !prev.isEmpty() ? prev + ", " + value : value);
+                } catch (JSONException ignored) {
+                }
+                if ("content-type".equals(name)) contentType = value;
+                if ("content-length".equals(name)) {
+                    try {
+                        contentLength = Integer.parseInt(value);
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+                if ("transfer-encoding".equals(name) && value.toLowerCase(Locale.ROOT).contains("chunked")) {
+                    chunked = true;
+                }
+            }
+            boolean truncated = false;
+            ByteArrayOutputStream bodyOut = new ByteArrayOutputStream();
+            if (!"HEAD".equals(method) && status != 204 && status != 304) {
+                if (chunked) {
+                    truncated = readChunkedBody(in, bodyOut, maxBytes, call);
+                } else if (contentLength >= 0) {
+                    truncated = readFixedBody(in, bodyOut, contentLength, maxBytes, call);
+                } else {
+                    truncated = readUntilEof(in, bodyOut, maxBytes, call);
+                }
+            }
+            return new RawHttpResult(status, contentType, responseHeaders, bodyOut.toByteArray(), truncated);
+        } finally {
+            call.socket = null;
+            try {
+                active.close();
+            } catch (IOException ignored) {
+            }
+        }
+    }
+
+    private static String readAsciiLine(InputStream in) throws IOException {
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        int b;
+        boolean any = false;
+        while ((b = in.read()) != -1) {
+            any = true;
+            if (b == '\n') break;
+            if (b != '\r') buf.write(b);
+        }
+        if (!any && buf.size() == 0) return null;
+        return buf.toString(StandardCharsets.ISO_8859_1.name());
+    }
+
+    private static boolean readFixedBody(InputStream in, ByteArrayOutputStream out, int length, int maxBytes, Call call) throws IOException {
+        byte[] buffer = new byte[8192];
+        int remaining = length;
+        int total = 0;
+        while (!call.cancelled && remaining > 0 && total < maxBytes) {
+            int toRead = Math.min(buffer.length, Math.min(remaining, maxBytes - total));
+            int count = in.read(buffer, 0, toRead);
+            if (count == -1) break;
+            out.write(buffer, 0, count);
+            remaining -= count;
+            total += count;
+        }
+        return !call.cancelled && remaining > 0 && total == maxBytes;
+    }
+
+    private static boolean readUntilEof(InputStream in, ByteArrayOutputStream out, int maxBytes, Call call) throws IOException {
+        byte[] buffer = new byte[8192];
+        int total = 0;
+        int count;
+        while (!call.cancelled && total < maxBytes
+                && (count = in.read(buffer, 0, Math.min(buffer.length, maxBytes - total))) != -1) {
+            out.write(buffer, 0, count);
+            total += count;
+        }
+        return !call.cancelled && total == maxBytes && in.read() != -1;
+    }
+
+    private static boolean readChunkedBody(InputStream in, ByteArrayOutputStream out, int maxBytes, Call call) throws IOException {
+        byte[] buffer = new byte[8192];
+        int total = 0;
+        while (!call.cancelled) {
+            String sizeLine = readAsciiLine(in);
+            if (sizeLine == null) break;
+            int semi = sizeLine.indexOf(';');
+            String hex = (semi >= 0 ? sizeLine.substring(0, semi) : sizeLine).trim();
+            if (hex.isEmpty()) continue;
+            int chunkSize = Integer.parseInt(hex, 16);
+            if (chunkSize == 0) break;
+            int remaining = chunkSize;
+            while (!call.cancelled && remaining > 0) {
+                int count = in.read(buffer, 0, Math.min(buffer.length, remaining));
+                if (count == -1) return false;
+                if (total < maxBytes) {
+                    int writeLen = Math.min(count, maxBytes - total);
+                    out.write(buffer, 0, writeLen);
+                    total += writeLen;
+                    if (writeLen < count) {
+                        return true;
+                    }
+                } else {
+                    return true;
+                }
+                remaining -= count;
+            }
+            readAsciiLine(in);
+        }
+        return false;
+    }
+
+    private static void emitBodyResult(
+        String id,
+        int status,
+        String contentType,
+        JSONObject responseHeaders,
+        byte[] bytes,
+        boolean truncated,
+        boolean binaryResponse,
+        Consumer<String> emit
+    ) {
+        String text = "";
+        String bodyBase64 = null;
+        if (binaryResponse) {
+            bodyBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP);
+        } else {
+            text = new String(bytes, resolveCharset(contentType));
+        }
+        emitResponse(id, status >= 200 && status < 300, status, contentType, responseHeaders, text, bodyBase64, truncated, emit);
+    }
+
     void cancel(String requestId) {
         Call call = activeCalls.remove(requestId);
         if (call == null) {
@@ -301,6 +583,13 @@ final class NativeHttpTransport {
         HttpURLConnection conn = call.connection;
         if (conn != null) {
             conn.disconnect();
+        }
+        Socket socket = call.socket;
+        if (socket != null) {
+            try {
+                socket.close();
+            } catch (IOException ignored) {
+            }
         }
     }
 
@@ -353,7 +642,8 @@ final class NativeHttpTransport {
     private static boolean isSensitiveHeader(String lowerName) {
         return "authorization".equals(lowerName)
             || "x-api-key".equals(lowerName)
-            || "x-subscription-token".equals(lowerName);
+            || "x-subscription-token".equals(lowerName)
+            || "x-amz-security-token".equals(lowerName);
     }
 
     private static boolean isRedirect(int status) {
@@ -432,6 +722,7 @@ final class NativeHttpTransport {
         String contentType,
         JSONObject headers,
         String text,
+        String bodyBase64,
         boolean truncated,
         Consumer<String> emit
     ) {
@@ -443,6 +734,9 @@ final class NativeHttpTransport {
             json.put("contentType", contentType != null ? contentType : "");
             json.put("headers", headers != null ? headers : new JSONObject());
             json.put("text", text != null ? text : "");
+            if (bodyBase64 != null) {
+                json.put("bodyBase64", bodyBase64);
+            }
             json.put("truncated", truncated);
             emit.accept(safeJson(json));
         } catch (JSONException ignored) {
@@ -479,8 +773,25 @@ final class NativeHttpTransport {
         }
     }
 
+    private static final class RawHttpResult {
+        final int status;
+        final String contentType;
+        final JSONObject headers;
+        final byte[] bytes;
+        final boolean truncated;
+
+        RawHttpResult(int status, String contentType, JSONObject headers, byte[] bytes, boolean truncated) {
+            this.status = status;
+            this.contentType = contentType;
+            this.headers = headers;
+            this.bytes = bytes;
+            this.truncated = truncated;
+        }
+    }
+
     private static final class Call {
         volatile boolean cancelled;
         volatile HttpURLConnection connection;
+        volatile Socket socket;
     }
 }

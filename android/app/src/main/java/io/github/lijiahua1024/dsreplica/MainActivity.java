@@ -72,6 +72,7 @@ public final class MainActivity extends Activity {
     private ApiKeyStore chatConfig;
     private ApiKeyStore providerSecrets;
     private ApiKeyStore memorySyncSecret;
+    private ApiKeyStore syncSecrets;
     private ApiKeyStore voiceSecrets;
     private final CustomChatTransport customChat = new CustomChatTransport();
     private final NativeHttpTransport nativeHttp = new NativeHttpTransport();
@@ -118,6 +119,7 @@ public final class MainActivity extends Activity {
         chatConfig = new ApiKeyStore(this, "custom-chat");
         providerSecrets = new ApiKeyStore(this, "provider-secrets");
         memorySyncSecret = new ApiKeyStore(this, "memory-sync-secret");
+        syncSecrets = new ApiKeyStore(this, "sync-secrets");
         voiceSecrets = new ApiKeyStore(this, "voice-secrets");
         pyodideStore = new PyodideRuntimeStore(this);
         profilePreferences = getSharedPreferences("account_profile", MODE_PRIVATE);
@@ -731,6 +733,12 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean writeMemorySyncSecret(String value) { return memorySyncSecret.write(value); }
+
+        @JavascriptInterface
+        public String readSyncSecrets() { return syncSecrets.read(); }
+
+        @JavascriptInterface
+        public boolean writeSyncSecrets(String value) { return syncSecrets.write(value); }
 
         @JavascriptInterface
         public String readVoiceSecrets() { return voiceSecrets.read(); }

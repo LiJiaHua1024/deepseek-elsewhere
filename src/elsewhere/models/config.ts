@@ -17,6 +17,13 @@ import {
 } from './fetchModels.js'
 import { BUILTIN_DEEPSEEK_ID, createDefaultProviders, inferModelGroup } from './presets.js'
 import type { ActiveModelRef, ModelProviderConfig, ProviderModelItem } from './types.js'
+import {
+  emitSyncLocalChange,
+  recordDeletedSettingItem,
+  touchCredential,
+  touchSettingsDomain,
+  withSyncSuppressed,
+} from '../sync/events.js'
 
 const PROVIDERS_STORAGE_KEY = 'elsewhere:model-providers-v1'
 const ACTIVE_MODEL_STORAGE_KEY = 'elsewhere:active-model-v1'
@@ -503,9 +510,22 @@ export const useModelProviders = create<ModelProvidersState>(() => initialState)
 
 const commitState = (providers: ModelProviderConfig[], preferredActive?: ActiveModelRef) => {
   const activeModel = resolveActiveRef(providers, preferredActive ?? useModelProviders.getState().activeModel)
+  const previousKeys = new Map(
+    useModelProviders.getState().providers.filter((p) => !p.builtin).map((p) => [p.id, p.apiKey.trim()])
+  )
+  const nextKeys = new Map(
+    providers.filter((p) => !p.builtin).map((p) => [p.id, p.apiKey.trim()])
+  )
   persistState(providers, activeModel)
   syncRuntimeChatConfig(providers, activeModel)
   useModelProviders.setState({ providers, activeModel })
+  for (const id of new Set([...previousKeys.keys(), ...nextKeys.keys()])) {
+    if ((previousKeys.get(id) ?? '') !== (nextKeys.get(id) ?? '')) {
+      touchCredential(`provider:${id}`)
+    }
+  }
+  touchSettingsDomain('models')
+  emitSyncLocalChange('settings')
 }
 
 export const getActiveProviderAndModel = (
@@ -552,6 +572,8 @@ export const selectActiveModel = (ref: ActiveModelRef): boolean => {
   persistState(providers, nextRef)
   syncRuntimeChatConfig(providers, nextRef)
   useModelProviders.setState({ activeModel: nextRef })
+  touchSettingsDomain('models')
+  emitSyncLocalChange('settings')
   return true
 }
 
@@ -559,7 +581,7 @@ export const syncActiveModelForSession = (ref?: ActiveModelRef): boolean => {
   if (!ref) {
     return false
   }
-  return selectActiveModel(ref)
+  return withSyncSuppressed(() => selectActiveModel(ref))
 }
 
 export const setProviderEnabled = (providerId: string, enabled: boolean) => {
@@ -644,6 +666,7 @@ export const removeCustomProvider = (providerId: string): boolean => {
     return false
   }
   const next = providers.filter((item) => item.id !== providerId)
+  recordDeletedSettingItem('providers', providerId)
   commitState(next, activeModel)
   return true
 }
@@ -779,3 +802,28 @@ export const mergeProviderModels = (
   )
   commitState(next, activeModel)
 }
+
+export const hydrateSyncedModels = (
+  incomingProviders: readonly Omit<ModelProviderConfig, 'apiKey'>[],
+  preferredActive: ActiveModelRef,
+  incomingApiKeys?: Readonly<Record<string, string>>
+) =>
+  withSyncSuppressed(() => {
+    const currentKeys = new Map(
+      useModelProviders.getState().providers.map((item) => [item.id, item.apiKey])
+    )
+    const normalized = ensureBuiltinProvider(
+      incomingProviders
+        .map((item) =>
+          normalizeProvider(
+            {
+              ...item,
+              apiKey: incomingApiKeys?.[item.id] ?? currentKeys.get(item.id) ?? '',
+            },
+            {}
+          )
+        )
+        .filter((item): item is ModelProviderConfig => item !== null)
+    )
+    commitState(normalized, preferredActive)
+  })

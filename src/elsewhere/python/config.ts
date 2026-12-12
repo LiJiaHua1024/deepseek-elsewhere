@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { emitSyncLocalChange, touchSettingsDomain, withSyncSuppressed } from '../sync/events.js'
 
 export const PYODIDE_VERSION = '0.27.6'
 export const PYODIDE_CDN_BASE = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`
@@ -59,7 +60,17 @@ const updateConfig = (updater: (current: BuiltinToolsConfig) => BuiltinToolsConf
   const next = updater(useBuiltinToolsConfig.getState())
   persistConfig(next)
   useBuiltinToolsConfig.setState(next)
+  touchSettingsDomain('tools')
+  emitSyncLocalChange('settings')
 }
+
+export const hydrateSyncedBuiltinTools = (config: BuiltinToolsConfig) =>
+  withSyncSuppressed(() => {
+    updateConfig(() => ({
+      pythonEnabled: config.pythonEnabled === true,
+      historySearchEnabled: config.historySearchEnabled === true,
+    }))
+  })
 
 export const setPythonEnabled = (pythonEnabled: boolean) => {
   updateConfig((current) => ({ ...current, pythonEnabled }))

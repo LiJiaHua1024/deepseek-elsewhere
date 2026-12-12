@@ -6,6 +6,7 @@ import { pickText, resolveLocale } from '../text.js'
 import { useModelProviders } from '../models/config.js'
 import { normalizeProviderBaseUrl } from '../models/fetchModels.js'
 import type { ModelProviderConfig } from '../models/types.js'
+import { emitSyncLocalChange, touchCredential, touchSettingsDomain, withSyncSuppressed } from '../sync/events.js'
 import type {
   AsrLanguage,
   AsrProviderId,
@@ -422,6 +423,8 @@ const updateConfig = (updater: (current: VoiceConfig) => VoiceConfig) => {
   const next = updater(useVoiceConfig.getState().config)
   writeStorage(VOICE_CONFIG_STORAGE_KEY, JSON.stringify(next))
   useVoiceConfig.setState({ config: next })
+  touchSettingsDomain('voice')
+  emitSyncLocalChange('settings')
 }
 
 const updateSecrets = (patch: Partial<VoiceSecrets>) => {
@@ -432,7 +435,26 @@ const updateSecrets = (patch: Partial<VoiceSecrets>) => {
   }
   persistSecrets(next)
   useVoiceConfig.setState({ secrets: next })
+  if (next.ttsApiKey !== current.ttsApiKey) {
+    touchCredential('tts')
+  }
+  if (next.asrApiKey !== current.asrApiKey) {
+    touchCredential('asr')
+  }
+  emitSyncLocalChange('settings')
 }
+
+export const hydrateSyncedVoice = (config: VoiceConfig, secrets?: Partial<VoiceSecrets>) =>
+  withSyncSuppressed(() => {
+    const isAndroid = Boolean(android)
+    const fallback = useVoiceConfig.getState().config
+    const normalized = normalizeConfig(config, fallback, isAndroid)
+    writeStorage(VOICE_CONFIG_STORAGE_KEY, JSON.stringify(normalized))
+    useVoiceConfig.setState({ config: normalized })
+    if (secrets) {
+      updateSecrets(secrets)
+    }
+  })
 
 export const setTtsProvider = (ttsProvider: TtsProviderId) => {
   updateConfig((current) => ({ ...current, ttsProvider }))

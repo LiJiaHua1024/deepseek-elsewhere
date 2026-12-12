@@ -143,3 +143,18 @@
   font-size: 11px;
   line-height: 14px;
 }
+
+.syncIndicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-tertiary);
+  animation: sync-spin 1.1s linear infinite;
+}
+
+@keyframes sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

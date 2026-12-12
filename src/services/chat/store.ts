@@ -77,6 +77,13 @@ import {
   normalizeSession,
   selectVersion,
 } from './branches.js'
+import {
+  emitSyncLocalChange,
+  recordLocalSessionTombstone,
+  runWithSyncSuppressed,
+  setPinnedUpdatedAt,
+} from '../../elsewhere/sync/events.js'
+import { ensureRemoteAttachmentDownloaded } from '../../elsewhere/sync/attachmentLoader.js'
 import type { ImportArchiveResult } from './history/importArchive.js'
 import {
   contextBudget,
@@ -126,6 +133,7 @@ import {
   type FileAttachment,
   type Message,
   type Session,
+  type SessionSettingKey,
   type SessionSummary,
   type UserMessage,
 } from './types.js'
@@ -231,8 +239,20 @@ const sessionAccess = new Map<string, number>()
 const unsavedSessions = new Set<string>()
 /** 保存失败时保留原件，重试成功后才释放。 */
 const pendingFiles = new Map<string, db.StoredFile[]>()
-const loadOriginalFile = async (sessionId: string, id: string) =>
-  pendingFiles.get(sessionId)?.find((file) => file.id === id)?.blob ?? db.loadFile(id)
+const loadOriginalFile = async (sessionId: string, id: string) => {
+  const pending = pendingFiles.get(sessionId)?.find((file) => file.id === id)?.blob
+  if (pending) {
+    return pending
+  }
+  const existing = await db.loadFile(id)
+  if (existing) {
+    return existing
+  }
+  if (await ensureRemoteAttachmentDownloaded(id)) {
+    return db.loadFile(id)
+  }
+  return undefined
+}
 const deletingSessions = new Set<string>()
 const deletionTasks = new Set<Promise<boolean>>()
 const streamFlushes = new Map<string, StreamFlushController>()
@@ -610,6 +630,7 @@ export const replaceHistory = async (
       activeId: null,
       pendingJump: null,
     })
+    emitSyncLocalChange('chats')
     return summaries.length
   } catch (error) {
     await staging?.discard().catch(db.reportStorageError('clear unfinished history replacement'))
@@ -700,6 +721,7 @@ export const mergeHistory = async (
         .map(ensureSessionLoaded)
     )
     trimSessionCache()
+    emitSyncLocalChange('chats')
     return { added: result.added, merged: result.merged, unchanged: result.unchanged }
   } catch (error) {
     await staging?.discard().catch(db.reportStorageError('clear unfinished history merge'))
@@ -813,6 +835,7 @@ const writeSessionTitle = (id: string, title: string, reportError = true) => {
   }))
   const save = db.renameSession(id, title)
   void (reportError ? save.catch(db.reportStorageError('rename session')) : save.catch(() => {}))
+  emitSyncLocalChange('chats')
 }
 
 const buildMemoryIndexForPrompt = (): string => {
@@ -869,12 +892,26 @@ export const renameSession = (id: string, title: string) => {
   writeSessionTitle(id, title, true)
 }
 
+const withUpdatedSessionSetting = <K extends SessionSettingKey>(
+  session: Session,
+  key: K,
+  value: Session[K]
+): Session => ({
+  ...session,
+  [key]: value,
+  sessionSettingsUpdatedAt: {
+    ...session.sessionSettingsUpdatedAt,
+    [key]: Math.max(Date.now(), (session.sessionSettingsUpdatedAt?.[key] ?? 0) + 1),
+  },
+})
+
 export const updateSessionModelRef = (sessionId: string, modelRef: ActiveModelRef) => {
   if (get().importingHistory || deletingSessions.has(sessionId)) {
     return
   }
-  updateSession(sessionId, (session) => ({ ...session, modelRef }))
+  updateSession(sessionId, (session) => withUpdatedSessionSetting(session, 'modelRef', modelRef))
   persist(sessionId)
+  emitSyncLocalChange('chats')
 }
 
 export const updateSessionPromptOverride = (
@@ -884,16 +921,18 @@ export const updateSessionPromptOverride = (
   if (get().importingHistory || deletingSessions.has(sessionId)) {
     return
   }
-  updateSession(sessionId, (session) => ({ ...session, promptOverride }))
+  updateSession(sessionId, (session) => withUpdatedSessionSetting(session, 'promptOverride', promptOverride))
   persist(sessionId)
+  emitSyncLocalChange('chats')
 }
 
 export const updateSessionMemoryEnabled = (sessionId: string, memoryEnabled: boolean) => {
   if (get().importingHistory || deletingSessions.has(sessionId)) {
     return
   }
-  updateSession(sessionId, (session) => ({ ...session, memoryEnabled }))
+  updateSession(sessionId, (session) => withUpdatedSessionSetting(session, 'memoryEnabled', memoryEnabled))
   persist(sessionId)
+  emitSyncLocalChange('chats')
 }
 
 export const updateSessionReasoningEffort = (
@@ -903,8 +942,9 @@ export const updateSessionReasoningEffort = (
   if (get().importingHistory || deletingSessions.has(sessionId)) {
     return
   }
-  updateSession(sessionId, (session) => ({ ...session, reasoningEffort }))
+  updateSession(sessionId, (session) => withUpdatedSessionSetting(session, 'reasoningEffort', reasoningEffort))
   persist(sessionId)
+  emitSyncLocalChange('chats')
 }
 
 /**
@@ -955,6 +995,8 @@ const removeSessionData = async (id: string): Promise<boolean> => {
       activeId: state.activeId === id ? null : state.activeId,
       pendingJump: state.pendingJump?.sessionId === id ? null : state.pendingJump,
     }))
+    recordLocalSessionTombstone(id)
+    emitSyncLocalChange('chats')
     return true
   } catch (error) {
     db.reportStorageError('delete session')(error)
@@ -1267,7 +1309,10 @@ const ensureServerId = async (
   if (task?.status === 'done') {
     return { serverId: task.serverId, serverImage: task.serverImage }
   }
-  const blob = await db.loadFile(file.id)
+  let blob = await db.loadFile(file.id)
+  if (!blob && (await ensureRemoteAttachmentDownloaded(file.id))) {
+    blob = await db.loadFile(file.id)
+  }
   if (!blob) {
     return null
   }
@@ -2070,6 +2115,7 @@ ${memoryPromptBlock}` : baseSystem
       ),
     }))
     persist(sessionId)
+    emitSyncLocalChange('chats')
     const finalOutcome =
       reply.status === 'done' ? 'done' : reply.status === 'error' ? 'error' : 'stopped'
     finishBackgroundStream(sessionId, {
@@ -2097,4 +2143,90 @@ ${memoryPromptBlock}` : baseSystem
       })
     }
   }
+}
+
+/** 远端同步原地刷新会话列表、已缓存会话与置顶，不丢失草稿、滚屏位置或正在进行的流式生成。 */
+export const applyRemoteSessionSync = async ({
+  upserted,
+  deletedIds,
+  pinnedIds,
+  pinnedUpdatedAt,
+  notifyCount = 0,
+}: {
+  upserted: readonly Session[]
+  deletedIds: readonly string[]
+  pinnedIds?: readonly string[]
+  pinnedUpdatedAt?: number
+  notifyCount?: number
+}): Promise<void> => {
+  if (get().importingHistory) {
+    return
+  }
+  await runWithSyncSuppressed(async () => {
+    const blocked = (id: string) => Boolean(getStreamController(id)) || deletingSessions.has(id)
+    const safeUpserts = upserted.filter((session) => !blocked(session.id))
+    const safeDeletes = deletedIds.filter((id) => !blocked(id))
+
+    for (const session of safeUpserts) {
+      await db.saveSession(session)
+    }
+    for (const id of safeDeletes) {
+      await db.deleteSession(id)
+      sessionLoads.delete(id)
+      sessionAccess.delete(id)
+      unsavedSessions.delete(id)
+      pendingFiles.delete(id)
+    }
+
+    const deleteSet = new Set(safeDeletes)
+    const upsertMap = new Map(safeUpserts.map((session) => [session.id, session]))
+
+    let nextSummaries: SessionSummary[] = []
+    set((state) => {
+      const remaining = state.sessions.filter(
+        (summary) => !deleteSet.has(summary.id) && !upsertMap.has(summary.id)
+      )
+      for (const session of safeUpserts) {
+        remaining.push(toSessionSummary(session))
+      }
+      nextSummaries = sortSessions(remaining)
+
+      const nextCache: Record<string, Session> = {}
+      for (const [id, session] of Object.entries(state.sessionCache)) {
+        if (deleteSet.has(id)) {
+          continue
+        }
+        nextCache[id] = upsertMap.get(id) ?? session
+      }
+
+      const nextActiveId =
+        state.activeId !== null && deleteSet.has(state.activeId) ? null : state.activeId
+      const nextPendingJump =
+        state.pendingJump && deleteSet.has(state.pendingJump.sessionId) ? null : state.pendingJump
+
+      return {
+        sessions: nextSummaries,
+        sessionCache: nextCache,
+        activeId: nextActiveId,
+        pendingJump: nextPendingJump,
+      }
+    })
+
+    if (pinnedIds !== undefined) {
+      const validIds = new Set(nextSummaries.map((item) => item.id))
+      setPinnedSessions(dedupePinned(pinnedIds, validIds))
+      if (pinnedUpdatedAt !== undefined) {
+        setPinnedUpdatedAt(pinnedUpdatedAt)
+      }
+    }
+
+    if (notifyCount > 0 && typeof window !== 'undefined') {
+      const locale = useSettings.getState().locale
+      showToast(
+        formatText(locale, '已同步 {count} 个对话', 'Synced {count} chats', {
+          count: notifyCount,
+        })
+      )
+    }
+  })
 }

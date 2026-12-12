@@ -6,6 +6,7 @@ import type {
   Message,
   ReplyBlock,
   Session,
+  SessionSettingKey,
   UserMessage,
 } from '../types.js'
 
@@ -49,6 +50,23 @@ type CanonicalAssistant = {
   statusBucket: StatusBucket
 }
 
+const stableJson = (value: unknown): string => {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value) ?? 'null'
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(stableJson).join(',')}]`
+  }
+  const obj = value as Record<string, unknown>
+  const keys = Object.keys(obj).sort()
+  const entries = keys
+    .filter((key) => obj[key] !== undefined)
+    .map((key) => `${JSON.stringify(key)}:${stableJson(obj[key])}`)
+  return `{${entries.join(',')}}`
+}
+
+const sameMetaValue = (a: unknown, b: unknown): boolean => stableJson(a ?? null) === stableJson(b ?? null)
+
 const isHttpUrl = (value: string) => {
   try {
     return ['http:', 'https:'].includes(new URL(value).protocol)
@@ -80,6 +98,18 @@ const canonicalTools = (blocks: ReplyBlock[]): string[] => {
   }
   const tools: string[] = []
   for (const block of blocks) {
+    if (block.type === 'client_tool_call') {
+      const terminalStatus =
+        block.status === 'done' ||
+        block.status === 'error' ||
+        block.status === 'denied' ||
+        block.status === 'stopped' ||
+        block.status === 'aborted_loop'
+          ? block.status
+          : 'wip'
+      tools.push(`client:${block.name}:${stableJson(block.input ?? {})}:${terminalStatus}`)
+      continue
+    }
     if (block.type !== 'server_tool_use') {
       continue
     }
@@ -294,10 +324,51 @@ export const mergeSessions = (
     title = incoming.updatedAt > local.updatedAt ? incoming.title : local.title
   }
 
+  // 会话级偏好逐键合并：以 sessionSettingsUpdatedAt 为准，不扰动 updatedAt 排序语义
+  const selectSetting = <K extends SessionSettingKey>(key: K): Session[K] => {
+    const a = local[key]
+    const b = incoming[key]
+    const at = local.sessionSettingsUpdatedAt?.[key] ?? 0
+    const bt = incoming.sessionSettingsUpdatedAt?.[key] ?? 0
+    if (at !== bt) {
+      return bt > at ? b : a
+    }
+    if (at) {
+      return stableJson(b) > stableJson(a) ? b : a
+    }
+    return a === undefined ? b : b === undefined ? a : incoming.updatedAt > local.updatedAt ? b : a
+  }
+  const modelRef = selectSetting('modelRef')
+  const promptOverride = selectSetting('promptOverride')
+  const reasoningEffort = selectSetting('reasoningEffort')
+  const memoryEnabled = selectSetting('memoryEnabled')
+
+  const SETTING_KEYS = ['modelRef', 'promptOverride', 'reasoningEffort', 'memoryEnabled'] as const
+  const sessionSettingsUpdatedAt: Partial<Record<SessionSettingKey, number>> = {}
+  for (const key of SETTING_KEYS) {
+    const max = Math.max(
+      local.sessionSettingsUpdatedAt?.[key] ?? 0,
+      incoming.sessionSettingsUpdatedAt?.[key] ?? 0
+    )
+    if (max > 0) {
+      sessionSettingsUpdatedAt[key] = max
+    }
+  }
+
   let changed =
     createdAt !== localInput.createdAt ||
     updatedAt !== localInput.updatedAt ||
-    title !== localInput.title
+    title !== localInput.title ||
+    !sameMetaValue(modelRef, localInput.modelRef) ||
+    !sameMetaValue(promptOverride, localInput.promptOverride) ||
+    reasoningEffort !== localInput.reasoningEffort ||
+    memoryEnabled !== localInput.memoryEnabled ||
+    !sameMetaValue(
+      Object.keys(sessionSettingsUpdatedAt).length > 0 ? sessionSettingsUpdatedAt : undefined,
+      localInput.sessionSettingsUpdatedAt && Object.keys(localInput.sessionSettingsUpdatedAt).length > 0
+        ? localInput.sessionSettingsUpdatedAt
+        : undefined
+    )
   let addedMessages = 0
   let updatedMessages = 0
   let localContentMutated = false
@@ -597,9 +668,11 @@ export const mergeSessions = (
     ...(localContentMutated || !local.contextCheckpoints
       ? {}
       : { contextCheckpoints: local.contextCheckpoints }),
-    ...(local.modelRef ? { modelRef: local.modelRef } : {}),
-    ...(local.promptOverride ? { promptOverride: local.promptOverride } : {}),
-    ...(local.reasoningEffort ? { reasoningEffort: local.reasoningEffort } : {}),
+    ...(modelRef ? { modelRef } : {}),
+    ...(promptOverride ? { promptOverride } : {}),
+    ...(reasoningEffort ? { reasoningEffort } : {}),
+    ...(memoryEnabled !== undefined ? { memoryEnabled } : {}),
+    ...(Object.keys(sessionSettingsUpdatedAt).length > 0 ? { sessionSettingsUpdatedAt } : {}),
   }
 
   return { session: mergedSession, changed: true, addedMessages, updatedMessages }

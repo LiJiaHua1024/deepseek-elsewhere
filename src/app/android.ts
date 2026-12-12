@@ -27,6 +27,8 @@ export type AndroidBridge = {
   writeProviderSecrets?: (value: string | null) => boolean
   readMemorySyncSecret?: () => string | null
   writeMemorySyncSecret?: (value: string | null) => boolean
+  readSyncSecrets?: () => string | null
+  writeSyncSecrets?: (value: string | null) => boolean
   readVoiceSecrets?: () => string | null
   writeVoiceSecrets?: (value: string | null) => boolean
   beginEdgeTts?: (requestId: string, payload: string) => boolean
@@ -111,9 +113,11 @@ export const android =
 
 export type NativeHttpRequestOptions = {
   url: string
-  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'MKCOL'
   headers?: Record<string, string>
   body?: string
+  bodyBase64?: string
+  responseEncoding?: 'text' | 'base64'
   timeoutMs?: number
 }
 
@@ -123,6 +127,7 @@ export type NativeHttpResponse = {
   contentType: string
   headers?: Record<string, string>
   text: string
+  bodyBase64?: string
   truncated?: boolean
   error?: string
 }
@@ -193,6 +198,7 @@ export const httpRequest = (
         contentType: typeof detail.contentType === 'string' ? detail.contentType : '',
         headers: normalizeResponseHeaders(detail.headers),
         text: typeof detail.text === 'string' ? detail.text : '',
+        ...(typeof detail.bodyBase64 === 'string' ? { bodyBase64: detail.bodyBase64 } : {}),
         truncated: Boolean(detail.truncated),
         ...(typeof detail.error === 'string' && detail.error ? { error: detail.error } : {}),
       })
@@ -719,6 +725,7 @@ export const uploadAndroidAsrAudio = (
         contentType: typeof detail.contentType === 'string' ? detail.contentType : '',
         headers: normalizeResponseHeaders(detail.headers),
         text: typeof detail.text === 'string' ? detail.text : '',
+        ...(typeof detail.bodyBase64 === 'string' ? { bodyBase64: detail.bodyBase64 } : {}),
         truncated: Boolean(detail.truncated),
         ...(typeof detail.error === 'string' && detail.error ? { error: detail.error } : {}),
       })

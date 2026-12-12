@@ -4,6 +4,10 @@ import { android } from '../../app/android.js'
 import { useTranslate } from '../../i18n/index.js'
 import { useUploads } from '../../services/attachments.js'
 import { loadFile, reportStorageError } from '../../services/chat/db.js'
+import {
+  ensureRemoteAttachmentDownloaded,
+  isRemoteAttachmentAvailable,
+} from '../../elsewhere/sync/attachmentLoader.js'
 import { addDraftFiles } from '../../services/chat/drafts.js'
 import { useChatStore } from '../../services/chat/store.js'
 import type { FileAttachment } from '../../services/chat/types.js'
@@ -17,23 +21,53 @@ import styles from './MessageFile.module.css'
 
 type FileSource = { blob: Blob; url: string }
 
-/** 读取本地原件并生成预览地址。undefined 表示加载中，null 表示原件不可用。 */
+/** 读取本地原件并生成预览地址；本地缺失且远端存在时按需懒加载。 */
 const useFileSource = (id: string) => {
-  const [fileSource, setFileSource] = useState<{ id: string; source: FileSource | null }>()
+  const [fileSource, setFileSource] = useState<{
+    id: string
+    source: FileSource | null
+    downloading: boolean
+  }>()
+  const [reloadNonce, setReloadNonce] = useState(0)
+
+  useEffect(() => {
+    const onReady = (event: Event) => {
+      const readyId = (event as CustomEvent<{ fileId?: string }>).detail?.fileId
+      if (readyId === id) {
+        setReloadNonce((n) => n + 1)
+      }
+    }
+    window.addEventListener('elsewhere-sync-file-ready', onReady)
+    return () => window.removeEventListener('elsewhere-sync-file-ready', onReady)
+  }, [id])
+
   useEffect(() => {
     let objectUrl: string | null = null
     let cancelled = false
     void loadFile(id)
       .then((blob) => {
-        if (!cancelled) {
-          objectUrl = blob ? URL.createObjectURL(blob) : null
-          setFileSource({ id, source: blob && objectUrl ? { blob, url: objectUrl } : null })
+        if (cancelled) {
+          return
+        }
+        if (blob) {
+          objectUrl = URL.createObjectURL(blob)
+          setFileSource({ id, source: { blob, url: objectUrl }, downloading: false })
+          return
+        }
+        const canFetchRemote = isRemoteAttachmentAvailable(id)
+        setFileSource({ id, source: null, downloading: canFetchRemote })
+        if (canFetchRemote) {
+          void ensureRemoteAttachmentDownloaded(id).then((ok) => {
+            if (!cancelled && !ok) {
+              setFileSource({ id, source: null, downloading: false })
+            }
+          })
         }
       })
       .catch((error: unknown) => {
         reportStorageError('read message attachment')(error)
         if (!cancelled) {
-          setFileSource({ id, source: null })
+          setFileSource({ id, source: null, downloading: false })
         }
       })
     return () => {
@@ -42,8 +76,11 @@ const useFileSource = (id: string) => {
         URL.revokeObjectURL(objectUrl)
       }
     }
-  }, [id])
-  return fileSource?.id === id ? fileSource.source : undefined
+  }, [id, reloadNonce])
+
+  return fileSource?.id === id
+    ? { source: fileSource.source, downloading: fileSource.downloading }
+    : { source: undefined, downloading: false }
 }
 
 /** 历史或失效附件的补传状态：只在还没有 serverId 时显示 */
@@ -73,7 +110,7 @@ export const MessageFile = ({
   onRetry: (() => void) | null
 }) => {
   const t = useTranslate()
-  const source = useFileSource(file.id)
+  const { source, downloading } = useFileSource(file.id)
   const url = source?.url
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const [viewedUrl, setViewedUrl] = useState<string>()
@@ -85,7 +122,7 @@ export const MessageFile = ({
 
   const retry = retryable ? onRetry : null
 
-  if (file.isImage && source !== null) {
+  if (file.isImage && (source !== null || downloading)) {
     const preview = url ? (
       failedUrl === url ? (
         <span className={styles.failedIcon} role="img" aria-label={file.name}>
@@ -101,6 +138,16 @@ export const MessageFile = ({
       return (
         <div className={clsx(styles.image, styles.imageThumb)} title={file.name}>
           {preview}
+          <div className={styles.overlay}>
+            <span className={styles.spinner} />
+          </div>
+        </div>
+      )
+    }
+
+    if (downloading && !url) {
+      return (
+        <div className={clsx(styles.image, styles.imageThumb)} title={file.name}>
           <div className={styles.overlay}>
             <span className={styles.spinner} />
           </div>
@@ -219,7 +266,7 @@ export const MessageFile = ({
     <FileCard
       name={file.name}
       size={file.size}
-      status={uploading ? 'uploading' : failed ? 'error' : 'done'}
+      status={uploading || downloading ? 'uploading' : failed ? 'error' : 'done'}
       error={errorText}
       onRetry={retry ?? undefined}
       onOpen={

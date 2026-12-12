@@ -45,6 +45,7 @@ import { ProfileEditor } from './ProfileEditor.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import { BalanceCard } from '../../elsewhere/BalanceCard.js'
 import { MemorySettings } from '../../elsewhere/memory/MemorySettingsViews.js'
+import { CloudSyncSettings } from '../../elsewhere/sync/CloudSyncViews.js'
 import { useModelProviders } from '../../elsewhere/models/config.js'
 import { ModelServicesSettings } from '../../elsewhere/models/ModelSettingsViews.js'
 import { SystemPromptsSettings } from '../../elsewhere/prompts/PromptSettingsViews.js'
@@ -110,6 +111,22 @@ const ToolsIcon16 = () => (
   </svg>
 )
 
+const CloudSyncIcon16 = () => (
+  <svg
+    width={16}
+    height={16}
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.4"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M4.5 12.25h7.25a2.5 2.5 0 0 0 .45-4.96 3.75 3.75 0 0 0-7.25-.9 2.75 2.75 0 0 0-.45 5.86Z" />
+  </svg>
+)
+
 /**
  * 设置弹窗：通用设置、模型服务、系统指令、工具、账号管理与数据管理。
  * 桌面端为居中弹窗、左侧导航；移动端为底部弹层、导航横排在内容上方
@@ -136,6 +153,7 @@ const sections: {
   { value: 'tools', zh: '联网搜索与工具', en: 'Web Search & Tools', icon: <ToolsIcon16 /> },
   { value: 'voice', zh: '语音', en: 'Voice', icon: <IconPlayMediaOutline16 /> },
   { value: 'memory', zh: '聊天记忆', en: 'Chat memory', icon: <PromptsIcon16 /> },
+  { value: 'sync', zh: '云同步', en: 'Cloud sync', icon: <CloudSyncIcon16 /> },
   { value: 'account', label: 'accountManagement', icon: <ProfileIcon /> },
   { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <IconDataOutline16 /> },
 ]
@@ -216,6 +234,8 @@ const SettingsContent = () => {
             <DesktopVoiceSettings initialTab={voiceTab} />
           ) : section === 'memory' ? (
             <MemorySettings />
+          ) : section === 'sync' ? (
+            <CloudSyncSettings />
           ) : section === 'account' ? (
             <ProfileEditor />
           ) : (

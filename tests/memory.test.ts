@@ -7,12 +7,12 @@ import {
   planMemoryArchiveMerge,
 } from '../src/elsewhere/memory/archive.js'
 import { parseDreamProposals, validateDreamProposals } from '../src/elsewhere/memory/dreaming.js'
+import { planMemorySynchronization } from '../src/elsewhere/memory/merge.js'
 import {
   decodeBase64Utf8,
   encodeBase64Utf8,
   parseGithubRepo,
-  planMemorySynchronization,
-} from '../src/elsewhere/memory/github.js'
+} from '../src/elsewhere/sync/backends/github.js'
 import { mutateMemoryContent } from '../src/elsewhere/memory/repositoryOps.js'
 import {
   extractWikiLinks,

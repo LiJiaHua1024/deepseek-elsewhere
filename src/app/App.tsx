@@ -54,6 +54,7 @@ import { ModelSessionDrawer } from '../elsewhere/models/ModelSessionDrawer.js'
 import { ToolDetailSheet } from '../elsewhere/tools/ToolDetailSheet.js'
 import { ToolsDrawer } from '../elsewhere/tools/ToolsDrawer.js'
 import { closeToolDetail } from '../elsewhere/tools/toolDetailState.js'
+import { initCloudSync, notifyAppChatReady } from '../elsewhere/sync/scheduler.js'
 import styles from './App.module.css'
 
 const SIDE_DRAWER_WIDTH = 326
@@ -349,11 +350,15 @@ export const App = () => {
   }, [androidWide, isMobile])
 
   useEffect(() => {
-    void initChat()
+    const unbindSync = initCloudSync()
+    void initChat().then(() => {
+      notifyAppChatReady()
+    })
     // 首次打开先在设置里输入 API Key
     if (!android) {
       ensureApiKey()
     }
+    return unbindSync
   }, [])
 
   useEffect(() => {

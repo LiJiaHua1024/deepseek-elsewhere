@@ -13,6 +13,8 @@ export const {
   loadSession,
   scanSessions,
   loadFile,
+  saveFiles,
+  existingFileIds,
   saveSession,
   renameSession,
   deleteSession,

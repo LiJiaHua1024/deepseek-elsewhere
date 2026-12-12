@@ -1,0 +1,255 @@
+diff --git a/_md.js b/_md.js
+index 53047f3a244b232f63b417cd84b6a8bbdec10107..2ee2df530da71efbd2064be4f1a5e8d287315b9f 100644
+--- a/_md.js
++++ b/_md.js
+@@ -22,6 +22,14 @@ function setBigUint64(view, byteOffset, value, isLE) {
+     view.setUint32(byteOffset + h, wh, isLE);
+     view.setUint32(byteOffset + l, wl, isLE);
+ }
++function setUint64Number(view, byteOffset, value, isLE) {
++    const wh = Math.floor(value / 0x100000000) >>> 0;
++    const wl = value >>> 0;
++    const h = isLE ? 4 : 0;
++    const l = isLE ? 0 : 4;
++    view.setUint32(byteOffset + h, wh, isLE);
++    view.setUint32(byteOffset + l, wl, isLE);
++}
+ /** Choice: a ? b : c */
+ function Chi(a, b, c) {
+     return (a & b) ^ (~a & c);
+@@ -99,7 +107,7 @@ class HashMD extends utils_ts_1.Hash {
+         // Note: sha512 requires length to be 128bit integer, but length in JS will overflow before that
+         // You need to write around 2 exabytes (u64_max / 8 / (1024**6)) for this to happen.
+         // So we just write lowest 64 bits of that value.
+-        setBigUint64(view, blockLen - 8, BigInt(this.length * 8), isLE);
++        setUint64Number(view, blockLen - 8, this.length * 8, isLE);
+         this.process(view, 0);
+         const oview = (0, utils_ts_1.createView)(out);
+         const len = this.outputLen;
+diff --git a/_u64.js b/_u64.js
+index 3232f4dd507a0a795ff0f9a8bc0afebf376c3602..ae109fa7cba8a9241ce75eed3e62ebcb6ff0c96d 100644
+--- a/_u64.js
++++ b/_u64.js
+@@ -3,30 +3,48 @@ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.toBig = exports.shrSL = exports.shrSH = exports.rotrSL = exports.rotrSH = exports.rotrBL = exports.rotrBH = exports.rotr32L = exports.rotr32H = exports.rotlSL = exports.rotlSH = exports.rotlBL = exports.rotlBH = exports.add5L = exports.add5H = exports.add4L = exports.add4H = exports.add3L = exports.add3H = void 0;
+ exports.add = add;
+ exports.fromBig = fromBig;
++exports.fromNumber = fromNumber;
+ exports.split = split;
+ /**
+  * Internal helpers for u64. BigUint64Array is too slow as per 2025, so we implement it using Uint32Array.
+  * @todo re-check https://issues.chromium.org/issues/42212588
+  * @module
+  */
+-const U32_MASK64 = /* @__PURE__ */ BigInt(2 ** 32 - 1);
+-const _32n = /* @__PURE__ */ BigInt(32);
+ function fromBig(n, le = false) {
++    const U32_MASK64 = BigInt(2 ** 32 - 1);
++    const _32n = BigInt(32);
+     if (le)
+         return { h: Number(n & U32_MASK64), l: Number((n >> _32n) & U32_MASK64) };
+     return { h: Number((n >> _32n) & U32_MASK64) | 0, l: Number(n & U32_MASK64) | 0 };
+ }
++function fromNumber(n, le = false) {
++    const hi = Math.floor(n / 0x100000000) >>> 0;
++    const lo = n >>> 0;
++    return le ? { h: lo, l: hi } : { h: hi | 0, l: lo | 0 };
++}
++function fromHex(hex, le = false) {
++    const cleanHex = hex.startsWith('0x') ? hex.slice(2) : hex;
++    const padded = cleanHex.padStart(16, '0');
++    const hi = parseInt(padded.slice(0, 8), 16) >>> 0;
++    const lo = parseInt(padded.slice(8, 16), 16) >>> 0;
++    return le ? { h: lo, l: hi } : { h: hi | 0, l: lo | 0 };
++}
+ function split(lst, le = false) {
+     const len = lst.length;
+     let Ah = new Uint32Array(len);
+     let Al = new Uint32Array(len);
+     for (let i = 0; i < len; i++) {
+-        const { h, l } = fromBig(lst[i], le);
++        const item = lst[i];
++        const { h, l } = typeof item === 'string'
++            ? fromHex(item, le)
++            : typeof item === 'number'
++                ? fromNumber(item, le)
++                : fromBig(item, le);
+         [Ah[i], Al[i]] = [h, l];
+     }
+     return [Ah, Al];
+ }
+-const toBig = (h, l) => (BigInt(h >>> 0) << _32n) | BigInt(l >>> 0);
++const toBig = (h, l) => (BigInt(h >>> 0) << BigInt(32)) | BigInt(l >>> 0);
+ exports.toBig = toBig;
+ // for Shift in [0, 32)
+ const shrSH = (h, _l, s) => h >>> s;
+@@ -79,7 +97,7 @@ const add5H = (low, Ah, Bh, Ch, Dh, Eh) => (Ah + Bh + Ch + Dh + Eh + ((low / 2 *
+ exports.add5H = add5H;
+ // prettier-ignore
+ const u64 = {
+-    fromBig, split, toBig,
++    fromBig, fromNumber, split, toBig,
+     shrSH, shrSL,
+     rotrSH, rotrSL, rotrBH, rotrBL,
+     rotr32H, rotr32L,
+diff --git a/blake2.js b/blake2.js
+index 3b2a0484ff32d46452e9a70be76326566e90a376..2defd8482dda6efee76912d657ca7a59fb8114cd 100644
+--- a/blake2.js
++++ b/blake2.js
+@@ -252,7 +252,7 @@ class BLAKE2b extends BLAKE2 {
+     compress(msg, offset, isLast) {
+         this.get().forEach((v, i) => (BBUF[i] = v)); // First half from state.
+         BBUF.set(B2B_IV, 16); // Second half from IV.
+-        let { h, l } = u64.fromBig(BigInt(this.length));
++        let { h, l } = u64.fromNumber(this.length);
+         BBUF[24] = B2B_IV[8] ^ l; // Low word of the offset.
+         BBUF[25] = B2B_IV[9] ^ h; // High word.
+         // Invert all bits for last block
+@@ -392,7 +392,7 @@ class BLAKE2s extends BLAKE2 {
+         this.v7 = v7 | 0;
+     }
+     compress(msg, offset, isLast) {
+-        const { h, l } = u64.fromBig(BigInt(this.length));
++        const { h, l } = u64.fromNumber(this.length);
+         // prettier-ignore
+         const { v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15 } = compress(_blake_ts_1.BSIGMA, offset, msg, 10, this.v0, this.v1, this.v2, this.v3, this.v4, this.v5, this.v6, this.v7, B2S_IV[0], B2S_IV[1], B2S_IV[2], B2S_IV[3], l ^ B2S_IV[4], h ^ B2S_IV[5], isLast ? ~B2S_IV[6] : B2S_IV[6], B2S_IV[7]);
+         this.v0 ^= v0 ^ v8;
+diff --git a/esm/_md.js b/esm/_md.js
+index 3cf023d9f7d9160ff5c10264725b68148668d168..91a4577416880f8921a73f767d999fa6d11d83e1 100644
+--- a/esm/_md.js
++++ b/esm/_md.js
+@@ -16,6 +16,14 @@ export function setBigUint64(view, byteOffset, value, isLE) {
+     view.setUint32(byteOffset + h, wh, isLE);
+     view.setUint32(byteOffset + l, wl, isLE);
+ }
++function setUint64Number(view, byteOffset, value, isLE) {
++    const wh = Math.floor(value / 0x100000000) >>> 0;
++    const wl = value >>> 0;
++    const h = isLE ? 4 : 0;
++    const l = isLE ? 0 : 4;
++    view.setUint32(byteOffset + h, wh, isLE);
++    view.setUint32(byteOffset + l, wl, isLE);
++}
+ /** Choice: a ? b : c */
+ export function Chi(a, b, c) {
+     return (a & b) ^ (~a & c);
+@@ -93,7 +101,7 @@ export class HashMD extends Hash {
+         // Note: sha512 requires length to be 128bit integer, but length in JS will overflow before that
+         // You need to write around 2 exabytes (u64_max / 8 / (1024**6)) for this to happen.
+         // So we just write lowest 64 bits of that value.
+-        setBigUint64(view, blockLen - 8, BigInt(this.length * 8), isLE);
++        setUint64Number(view, blockLen - 8, this.length * 8, isLE);
+         this.process(view, 0);
+         const oview = createView(out);
+         const len = this.outputLen;
+diff --git a/esm/_u64.js b/esm/_u64.js
+index 65193543fa83f2c88a38c250f1dad719564d4004..fb308a54acb9c526a60c5251ea9fc4b0989d1269 100644
+--- a/esm/_u64.js
++++ b/esm/_u64.js
+@@ -3,24 +3,41 @@
+  * @todo re-check https://issues.chromium.org/issues/42212588
+  * @module
+  */
+-const U32_MASK64 = /* @__PURE__ */ BigInt(2 ** 32 - 1);
+-const _32n = /* @__PURE__ */ BigInt(32);
+ function fromBig(n, le = false) {
++    const U32_MASK64 = BigInt(2 ** 32 - 1);
++    const _32n = BigInt(32);
+     if (le)
+         return { h: Number(n & U32_MASK64), l: Number((n >> _32n) & U32_MASK64) };
+     return { h: Number((n >> _32n) & U32_MASK64) | 0, l: Number(n & U32_MASK64) | 0 };
+ }
++function fromNumber(n, le = false) {
++    const hi = Math.floor(n / 0x100000000) >>> 0;
++    const lo = n >>> 0;
++    return le ? { h: lo, l: hi } : { h: hi | 0, l: lo | 0 };
++}
++function fromHex(hex, le = false) {
++    const cleanHex = hex.startsWith('0x') ? hex.slice(2) : hex;
++    const padded = cleanHex.padStart(16, '0');
++    const hi = parseInt(padded.slice(0, 8), 16) >>> 0;
++    const lo = parseInt(padded.slice(8, 16), 16) >>> 0;
++    return le ? { h: lo, l: hi } : { h: hi | 0, l: lo | 0 };
++}
+ function split(lst, le = false) {
+     const len = lst.length;
+     let Ah = new Uint32Array(len);
+     let Al = new Uint32Array(len);
+     for (let i = 0; i < len; i++) {
+-        const { h, l } = fromBig(lst[i], le);
++        const item = lst[i];
++        const { h, l } = typeof item === 'string'
++            ? fromHex(item, le)
++            : typeof item === 'number'
++                ? fromNumber(item, le)
++                : fromBig(item, le);
+         [Ah[i], Al[i]] = [h, l];
+     }
+     return [Ah, Al];
+ }
+-const toBig = (h, l) => (BigInt(h >>> 0) << _32n) | BigInt(l >>> 0);
++const toBig = (h, l) => (BigInt(h >>> 0) << BigInt(32)) | BigInt(l >>> 0);
+ // for Shift in [0, 32)
+ const shrSH = (h, _l, s) => h >>> s;
+ const shrSL = (h, l, s) => (h << (32 - s)) | (l >>> s);
+@@ -53,10 +70,10 @@ const add4H = (low, Ah, Bh, Ch, Dh) => (Ah + Bh + Ch + Dh + ((low / 2 ** 32) | 0
+ const add5L = (Al, Bl, Cl, Dl, El) => (Al >>> 0) + (Bl >>> 0) + (Cl >>> 0) + (Dl >>> 0) + (El >>> 0);
+ const add5H = (low, Ah, Bh, Ch, Dh, Eh) => (Ah + Bh + Ch + Dh + Eh + ((low / 2 ** 32) | 0)) | 0;
+ // prettier-ignore
+-export { add, add3H, add3L, add4H, add4L, add5H, add5L, fromBig, rotlBH, rotlBL, rotlSH, rotlSL, rotr32H, rotr32L, rotrBH, rotrBL, rotrSH, rotrSL, shrSH, shrSL, split, toBig };
++export { add, add3H, add3L, add4H, add4L, add5H, add5L, fromBig, fromNumber, rotlBH, rotlBL, rotlSH, rotlSL, rotr32H, rotr32L, rotrBH, rotrBL, rotrSH, rotrSL, shrSH, shrSL, split, toBig };
+ // prettier-ignore
+ const u64 = {
+-    fromBig, split, toBig,
++    fromBig, fromNumber, split, toBig,
+     shrSH, shrSL,
+     rotrSH, rotrSL, rotrBH, rotrBL,
+     rotr32H, rotr32L,
+diff --git a/esm/blake2.js b/esm/blake2.js
+index 69b3c415af199ed41283dc2e8d0e764181deeb6c..aab013adf381ed6322b5e6d0e1a994f175074a9a 100644
+--- a/esm/blake2.js
++++ b/esm/blake2.js
+@@ -247,7 +247,7 @@ export class BLAKE2b extends BLAKE2 {
+     compress(msg, offset, isLast) {
+         this.get().forEach((v, i) => (BBUF[i] = v)); // First half from state.
+         BBUF.set(B2B_IV, 16); // Second half from IV.
+-        let { h, l } = u64.fromBig(BigInt(this.length));
++        let { h, l } = u64.fromNumber(this.length);
+         BBUF[24] = B2B_IV[8] ^ l; // Low word of the offset.
+         BBUF[25] = B2B_IV[9] ^ h; // High word.
+         // Invert all bits for last block
+@@ -386,7 +386,7 @@ export class BLAKE2s extends BLAKE2 {
+         this.v7 = v7 | 0;
+     }
+     compress(msg, offset, isLast) {
+-        const { h, l } = u64.fromBig(BigInt(this.length));
++        const { h, l } = u64.fromNumber(this.length);
+         // prettier-ignore
+         const { v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15 } = compress(BSIGMA, offset, msg, 10, this.v0, this.v1, this.v2, this.v3, this.v4, this.v5, this.v6, this.v7, B2S_IV[0], B2S_IV[1], B2S_IV[2], B2S_IV[3], l ^ B2S_IV[4], h ^ B2S_IV[5], isLast ? ~B2S_IV[6] : B2S_IV[6], B2S_IV[7]);
+         this.v0 ^= v0 ^ v8;
+diff --git a/esm/sha2.js b/esm/sha2.js
+index 9795cc5ef98a8afcb0ae1aae966a1b2b9d16e170..802e765c0c3f4851e7779afd125c87348a4dc3a0 100644
+--- a/esm/sha2.js
++++ b/esm/sha2.js
+@@ -138,7 +138,7 @@ const K512 = /* @__PURE__ */ (() => u64.split([
+     '0x06f067aa72176fba', '0x0a637dc5a2c898a6', '0x113f9804bef90dae', '0x1b710b35131c471b',
+     '0x28db77f523047d84', '0x32caab7b40c72493', '0x3c9ebe0a15c9bebc', '0x431d67c49c100d4c',
+     '0x4cc5d4becb3e42b6', '0x597f299cfc657e2a', '0x5fcb6fab3ad6faec', '0x6c44198c4a475817'
+-].map(n => BigInt(n))))();
++]))();
+ const SHA512_Kh = /* @__PURE__ */ (() => K512[0])();
+ const SHA512_Kl = /* @__PURE__ */ (() => K512[1])();
+ // Reusable temporary buffers
+diff --git a/sha2.js b/sha2.js
+index 962a9ac6179fa480f007bbed1b466b72085d1dda..4d2b97cf25d4f8d945a063269044cf335c3bbca7 100644
+--- a/sha2.js
++++ b/sha2.js
+@@ -143,7 +143,7 @@ const K512 = /* @__PURE__ */ (() => u64.split([
+     '0x06f067aa72176fba', '0x0a637dc5a2c898a6', '0x113f9804bef90dae', '0x1b710b35131c471b',
+     '0x28db77f523047d84', '0x32caab7b40c72493', '0x3c9ebe0a15c9bebc', '0x431d67c49c100d4c',
+     '0x4cc5d4becb3e42b6', '0x597f299cfc657e2a', '0x5fcb6fab3ad6faec', '0x6c44198c4a475817'
+-].map(n => BigInt(n))))();
++]))();
+ const SHA512_Kh = /* @__PURE__ */ (() => K512[0])();
+ const SHA512_Kl = /* @__PURE__ */ (() => K512[1])();
+ // Reusable temporary buffers

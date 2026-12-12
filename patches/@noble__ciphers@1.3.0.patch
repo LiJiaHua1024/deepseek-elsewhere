@@ -1,0 +1,54 @@
+diff --git a/esm/utils.js b/esm/utils.js
+index 775865c34c3022cb34996329c7c907bacefcb8ed..77dc0aedc73b2d5ef2be198040270a92416ec09e 100644
+--- a/esm/utils.js
++++ b/esm/utils.js
+@@ -320,12 +320,20 @@ export function setBigUint64(view, byteOffset, value, isLE) {
+     view.setUint32(byteOffset + h, wh, isLE);
+     view.setUint32(byteOffset + l, wl, isLE);
+ }
++function setUint64Number(view, byteOffset, value, isLE) {
++    const wh = Math.floor(value / 0x100000000) >>> 0;
++    const wl = value >>> 0;
++    const h = isLE ? 4 : 0;
++    const l = isLE ? 0 : 4;
++    view.setUint32(byteOffset + h, wh, isLE);
++    view.setUint32(byteOffset + l, wl, isLE);
++}
+ export function u64Lengths(dataLength, aadLength, isLE) {
+     abool(isLE);
+     const num = new Uint8Array(16);
+     const view = createView(num);
+-    setBigUint64(view, 0, BigInt(aadLength), isLE);
+-    setBigUint64(view, 8, BigInt(dataLength), isLE);
++    setUint64Number(view, 0, aadLength, isLE);
++    setUint64Number(view, 8, dataLength, isLE);
+     return num;
+ }
+ // Is byte array aligned to 4 byte offset (u32)?
+diff --git a/utils.js b/utils.js
+index d6c8cd6f287c975853a9d843ab66907de597545b..ae2465ea972e84ee048c79cab8e3aec4b8a0510d 100644
+--- a/utils.js
++++ b/utils.js
+@@ -355,12 +355,20 @@ function setBigUint64(view, byteOffset, value, isLE) {
+     view.setUint32(byteOffset + h, wh, isLE);
+     view.setUint32(byteOffset + l, wl, isLE);
+ }
++function setUint64Number(view, byteOffset, value, isLE) {
++    const wh = Math.floor(value / 0x100000000) >>> 0;
++    const wl = value >>> 0;
++    const h = isLE ? 4 : 0;
++    const l = isLE ? 0 : 4;
++    view.setUint32(byteOffset + h, wh, isLE);
++    view.setUint32(byteOffset + l, wl, isLE);
++}
+ function u64Lengths(dataLength, aadLength, isLE) {
+     abool(isLE);
+     const num = new Uint8Array(16);
+     const view = createView(num);
+-    setBigUint64(view, 0, BigInt(aadLength), isLE);
+-    setBigUint64(view, 8, BigInt(dataLength), isLE);
++    setUint64Number(view, 0, aadLength, isLE);
++    setUint64Number(view, 8, dataLength, isLE);
+     return num;
+ }
+ // Is byte array aligned to 4 byte offset (u32)?

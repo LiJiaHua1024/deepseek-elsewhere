@@ -66,6 +66,30 @@ export const createTimeoutSignal = (
   }
 }
 
+const decodeBase64 = (base64: string): Uint8Array<ArrayBuffer> => {
+  const binary = atob(base64)
+  const buffer = new ArrayBuffer(binary.length)
+  const bytes = new Uint8Array(buffer)
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return bytes
+}
+
+const encodeBase64 = (bytes: Uint8Array): string => {
+  const chunks: string[] = []
+  const chunkSize = 0x4000
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const end = Math.min(bytes.length, i + chunkSize)
+    let str = ''
+    for (let j = i; j < end; j += 1) {
+      str += String.fromCharCode(bytes[j])
+    }
+    chunks.push(str)
+  }
+  return btoa(chunks.join(''))
+}
+
 export const performHttpRequest: HttpTransport = async (options, signal) => {
   if (signal?.aborted) {
     throw signal.reason ?? createAbortError()
@@ -77,18 +101,37 @@ export const performHttpRequest: HttpTransport = async (options, signal) => {
   const timeout = createTimeoutSignal(signal, timeoutMs)
   try {
     const method = options.method ?? 'GET'
+    const hasBody = method !== 'GET' && method !== 'HEAD'
+    const requestBody = !hasBody
+      ? undefined
+      : options.bodyBase64 !== undefined
+        ? decodeBase64(options.bodyBase64)
+        : options.body
     const response = await fetch(options.url, {
       method,
       headers: options.headers,
-      body: method !== 'GET' && options.body !== undefined ? options.body : undefined,
+      body: requestBody,
       signal: timeout.signal,
     })
-    const text = await response.text()
+    const headers = toLowerHeaders(response.headers)
+    const contentType = response.headers.get('Content-Type') ?? ''
+    if (options.responseEncoding === 'base64') {
+      const buffer = method === 'HEAD' ? new ArrayBuffer(0) : await response.arrayBuffer()
+      return {
+        ok: response.ok,
+        status: response.status,
+        contentType,
+        headers,
+        text: '',
+        bodyBase64: encodeBase64(new Uint8Array(buffer)),
+      }
+    }
+    const text = method === 'HEAD' ? '' : await response.text()
     return {
       ok: response.ok,
       status: response.status,
-      contentType: response.headers.get('Content-Type') ?? '',
-      headers: toLowerHeaders(response.headers),
+      contentType,
+      headers,
       text,
     }
   } catch (error) {

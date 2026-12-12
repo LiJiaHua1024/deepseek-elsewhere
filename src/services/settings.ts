@@ -4,6 +4,13 @@ import { getSystemLocale, isLocale, type Locale, type LocalePreference } from '.
 import { DEFAULT_CHAT_CONFIG, readChatConfig, type ChatConfig } from './api/chatConfig.js'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
+import {
+  emitSyncLocalChange,
+  touchCredential,
+  touchPinnedUpdatedAt,
+  touchSettingsDomain,
+  withSyncSuppressed,
+} from '../elsewhere/sync/events.js'
 
 export type { Locale, LocalePreference } from '../i18n/locale.js'
 
@@ -171,12 +178,16 @@ export const setAccountProfile = (accountProfile: AccountProfile) => {
     return false
   }
   useSettings.setState({ accountProfile })
+  touchSettingsDomain('prefs')
+  emitSyncLocalChange('settings')
   return true
 }
 
 export const setPinnedSessions = (pinnedSessions: string[]) => {
   write(KEYS.pinnedSessions, JSON.stringify(pinnedSessions))
   useSettings.setState({ pinnedSessions })
+  touchPinnedUpdatedAt()
+  emitSyncLocalChange('chats')
 }
 export const setLocale = (localePreference: LocalePreference) => {
   write(KEYS.locale, localePreference)
@@ -201,6 +212,8 @@ export const setFontSize = (fontSize: number | null) => {
 export const setFoldThinking = (foldThinking: boolean) => {
   write(KEYS.foldThinking, String(foldThinking))
   useSettings.setState({ foldThinking })
+  touchSettingsDomain('prefs')
+  emitSyncLocalChange('settings')
 }
 export const setLocation = (value: UserLocation | null) => {
   const location = normalizeLocation(value)
@@ -216,14 +229,19 @@ export const setThemePreference = (themePreference: ThemePreference) => {
 export const setTtsVoice = (ttsVoice: TtsVoice) => {
   write(KEYS.ttsVoice, ttsVoice)
   useSettings.setState({ ttsVoice })
+  touchSettingsDomain('voice')
+  emitSyncLocalChange('settings')
 }
 
 export const setAutoRead = (autoRead: boolean) => {
   write(KEYS.autoRead, String(autoRead))
   useSettings.setState({ autoRead })
+  touchSettingsDomain('voice')
+  emitSyncLocalChange('settings')
 }
 
 export const setApiKey = (apiKey: string | null) => {
+  const previousTrimmed = useSettings.getState().apiKey?.trim() ?? ''
   if (android) {
     if (!android.writeApiKey(apiKey)) {
       return false
@@ -232,6 +250,10 @@ export const setApiKey = (apiKey: string | null) => {
     write(KEYS.apiKey, apiKey)
   }
   useSettings.setState({ apiKey })
+  if ((apiKey?.trim() ?? '') !== previousTrimmed) {
+    touchCredential('official')
+  }
+  emitSyncLocalChange('settings')
   return true
 }
 
@@ -243,9 +265,40 @@ export const setChatConfig = (chatConfig: ChatConfig) => {
   const persisted = android ? android.writeChatConfig(value) : write(KEYS.chatConfig, value)
   if (persisted) {
     useSettings.setState({ chatConfig })
+    touchSettingsDomain('prefs')
+    emitSyncLocalChange('settings')
   }
   return persisted
 }
+
+export const hydrateSyncedSettings = (patch: {
+  apiKey?: string | null
+  chatConfig?: ChatConfig
+  accountProfile?: AccountProfile
+  ttsVoice?: TtsVoice
+  autoRead?: boolean
+  foldThinking?: boolean
+}) =>
+  withSyncSuppressed(() => {
+    if (patch.apiKey !== undefined) {
+      setApiKey(patch.apiKey)
+    }
+    if (patch.chatConfig !== undefined) {
+      setChatConfig(patch.chatConfig)
+    }
+    if (patch.accountProfile !== undefined) {
+      setAccountProfile(patch.accountProfile)
+    }
+    if (patch.ttsVoice !== undefined) {
+      setTtsVoice(patch.ttsVoice)
+    }
+    if (patch.autoRead !== undefined) {
+      setAutoRead(patch.autoRead)
+    }
+    if (patch.foldThinking !== undefined) {
+      setFoldThinking(patch.foldThinking)
+    }
+  })
 
 export const setThinking = (thinking: boolean) => {
   write(KEYS.thinking, String(thinking))
