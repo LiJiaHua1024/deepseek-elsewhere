@@ -9,14 +9,15 @@
 }
 
 .card {
-  border-radius: 16px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-skeleton);
   overflow: hidden;
 }
 
 .androidContainer .card {
   border: none;
+  border-radius: 16px;
   background: var(--settings-card, var(--dsw-alias-bg-layer-2));
 }
 
@@ -139,7 +140,19 @@
   transition: border-color 150ms;
 
   &:focus {
-    border-color: var(--dsw-alias-brand-primary);
+    border-color: var(--dsw-alias-label-primary);
+  }
+}
+
+.androidContainer .input {
+  height: 42px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--dsw-alias-surface-subtle);
+  font-size: 14.5px;
+
+  &:focus {
+    border-color: var(--dsw-alias-label-primary);
   }
 }
 
@@ -156,8 +169,8 @@
   height: 32px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-base);
+  border: 1px solid transparent;
+  background: var(--settings-bg, var(--dsw-alias-surface-subtle));
   color: var(--dsw-alias-label-secondary);
   font: inherit;
   font-size: 13px;
@@ -170,10 +183,15 @@
 }
 
 .chipSelected {
-  border-color: var(--dsw-alias-brand-primary);
-  background: var(--dsw-alias-button-ghost-active-fill);
-  color: var(--dsw-alias-brand-text);
+  border-color: transparent;
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
   font-weight: 500;
+
+  &:hover {
+    background: var(--dsw-alias-action-solid-bg);
+    opacity: 0.9;
+  }
 }
 
 .headerPair {
@@ -204,7 +222,7 @@
   padding: 4px 2px;
   border: 0;
   background: transparent;
-  color: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-brand-text);
   font: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -222,7 +240,7 @@
   height: 36px;
   padding: 0 14px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
   font: inherit;
@@ -240,13 +258,18 @@
   }
 }
 
+.androidContainer .secondaryButton {
+  border: 0;
+  background: var(--dsw-alias-surface-subtle);
+}
+
 .primaryButton {
   height: 36px;
   padding: 0 16px;
   border: 0;
-  border-radius: 10px;
-  background: var(--dsw-alias-brand-primary);
-  color: #ffffff;
+  border-radius: 12px;
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
   font: inherit;
   font-size: 13.5px;
   font-weight: 500;
@@ -266,11 +289,7 @@
 }
 
 .feedbackOk {
-  color: var(--dsw-static-green-500);
-}
-
-[data-ds-dark-theme] .feedbackOk {
-  color: var(--dsw-static-green-400);
+  color: var(--dsw-alias-state-success-text);
 }
 
 .feedbackError {
@@ -293,10 +312,10 @@
 
 .refreshButton {
   padding: 4px 10px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-brand-text);
   font: inherit;
   font-size: 12.5px;
   font-weight: 500;
@@ -322,5 +341,22 @@
 
   &:hover {
     background: rgba(239, 68, 68, 0.08);
+  }
+}
+
+.androidContainer .dangerButton {
+  min-height: 50px;
+  height: auto;
+  border: 0;
+  border-radius: 16px;
+  background: var(--settings-card, var(--dsw-alias-bg-layer-2));
+  color: #ff4b51;
+
+  &:hover {
+    background: var(--settings-card, var(--dsw-alias-bg-layer-2));
+  }
+
+  &:active {
+    background: var(--settings-button);
   }
 }

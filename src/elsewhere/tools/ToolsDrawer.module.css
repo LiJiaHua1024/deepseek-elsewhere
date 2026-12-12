@@ -66,6 +66,12 @@
   font-size: 15px;
 }
 
+.sheet .card,
+.sheet .manageButton {
+  border: 0;
+  background-color: var(--dsw-alias-surface-subtle);
+}
+
 @keyframes sheet-enter {
   from {
     transform: translateY(28px);
@@ -107,7 +113,8 @@
   border: none;
   border-radius: 10px;
   background: transparent;
-  color: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-brand-text);
+  font: inherit;
   font-size: 14.5px;
   line-height: 20px;
   font-weight: 500;
@@ -204,7 +211,7 @@
 .progressFill {
   height: 100%;
   border-radius: 999px;
-  background-color: var(--dsw-alias-brand-primary);
+  background-color: var(--dsw-alias-action-solid-bg);
   transition: width 160ms linear;
 }
 

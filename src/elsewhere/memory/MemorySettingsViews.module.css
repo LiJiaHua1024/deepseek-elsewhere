@@ -1,18 +1,15 @@
 .container {
-  --memory-surface: #f7f8fa;
-  --memory-card: #ffffff;
-  --memory-fill: #f2f4f7;
-  --memory-brand: #3964fe;
-  --memory-brand-fill: #edf3fe;
-  --memory-brand-border: #b7c8fe;
-  --memory-text: #0f1115;
-  --memory-text-2: #5c6168;
-  --memory-text-3: #868b93;
-  --memory-line: rgba(0, 0, 0, 0.08);
-  --memory-green: #15803d;
-  --memory-green-bg: #ecfdf3;
-  --memory-red: #dc2626;
-  --memory-red-bg: #fef2f2;
+  --memory-surface: var(--settings-bg, var(--dsw-alias-surface-subtle));
+  --memory-card: var(--settings-card, var(--dsw-alias-bg-layer-2));
+  --memory-fill: var(--dsw-alias-surface-subtle);
+  --memory-text: var(--dsw-alias-label-primary);
+  --memory-text-2: var(--dsw-alias-label-secondary);
+  --memory-text-3: var(--settings-muted, var(--dsw-alias-label-tertiary));
+  --memory-line: var(--settings-line, var(--dsw-alias-border-l2));
+  --memory-green: var(--dsw-alias-state-success-text);
+  --memory-green-bg: var(--dsw-static-green-100);
+  --memory-red: var(--dsw-alias-state-error-primary);
+  --memory-red-bg: var(--dsw-alias-interactive-bg-hover-danger);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -22,20 +19,7 @@
 }
 
 [data-ds-dark-theme] .container {
-  --memory-surface: #1b1b1d;
-  --memory-card: #262629;
-  --memory-fill: #202023;
-  --memory-brand: #5686fe;
-  --memory-brand-fill: #283142;
-  --memory-brand-border: #4868b2;
-  --memory-text: #f9fafb;
-  --memory-text-2: #cfd3d6;
-  --memory-text-3: #9a9fa6;
-  --memory-line: rgba(255, 255, 255, 0.1);
-  --memory-green: #4ed17e;
-  --memory-green-bg: #1a3324;
-  --memory-red: #f87171;
-  --memory-red-bg: #351d1e;
+  --memory-green-bg: var(--dsw-static-green-900);
 }
 
 .androidContainer {
@@ -49,9 +33,21 @@
 .emptyCard,
 .previewBox,
 .editorCard {
-  border: 1px solid var(--memory-line);
-  border-radius: 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
   background: var(--memory-card);
+}
+
+.androidContainer .heroCard,
+.androidContainer .actionCard,
+.androidContainer .cardPadded,
+.androidContainer .noteCard,
+.androidContainer .emptyCard,
+.androidContainer .previewBox,
+.androidContainer .editorCard,
+.androidContainer .proposalCard {
+  border: 0;
+  border-radius: 16px;
 }
 
 .heroCard {
@@ -134,16 +130,12 @@
   border: 0;
   border-radius: 999px;
   padding: 5px 10px;
-  background: var(--memory-brand-fill);
-  color: var(--memory-brand);
+  background: transparent;
+  color: var(--dsw-alias-brand-text);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-}
-
-.linkButton {
-  background: transparent;
 }
 
 .searchInput,
@@ -152,7 +144,7 @@
   width: 100%;
   height: 38px;
   padding: 0 12px;
-  border: 1px solid var(--memory-line);
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 12px;
   outline: none;
   background: var(--memory-card);
@@ -161,7 +153,16 @@
   font-size: 13px;
 
   &:focus {
-    border-color: var(--memory-brand);
+    border-color: var(--memory-text);
+  }
+}
+
+.androidContainer .searchInput {
+  border: 1px solid transparent;
+  background: var(--memory-card);
+
+  &:focus {
+    border-color: var(--memory-text);
   }
 }
 
@@ -246,7 +247,7 @@
   border-radius: 8px;
   padding: 5px 8px;
   background: transparent;
-  color: var(--memory-brand);
+  color: var(--dsw-alias-brand-text);
   font: inherit;
   cursor: pointer;
 }
@@ -293,7 +294,17 @@
   line-height: 1.6;
 
   &:focus {
-    border-color: var(--memory-brand);
+    border-color: var(--memory-text);
+  }
+}
+
+.androidContainer .input,
+.androidContainer .editorArea {
+  border: 1px solid transparent;
+  background: var(--dsw-alias-surface-subtle);
+
+  &:focus {
+    border-color: var(--memory-text);
   }
 }
 
@@ -310,7 +321,7 @@
 .dangerButton,
 .primaryButtonWide {
   min-height: 36px;
-  border-radius: 11px;
+  border-radius: 12px;
   padding: 0 14px;
   font: inherit;
   font-size: 12.5px;
@@ -325,9 +336,9 @@
 
 .primaryButton,
 .primaryButtonWide {
-  border: 1px solid var(--memory-brand);
-  background: var(--memory-brand);
-  color: #fff;
+  border: 0;
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
 }
 
 .primaryButtonWide {
@@ -336,9 +347,14 @@
 }
 
 .secondaryButton {
-  border: 1px solid var(--memory-line);
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--memory-card);
-  color: var(--memory-text-2);
+  color: var(--memory-text);
+}
+
+.androidContainer .secondaryButton {
+  border: 0;
+  background: var(--dsw-alias-surface-subtle);
 }
 
 .dangerButton {
@@ -346,6 +362,11 @@
   border: 1px solid var(--memory-line);
   background: var(--memory-card);
   color: var(--memory-red);
+}
+
+.androidContainer .dangerButton {
+  border: 0;
+  background: var(--dsw-alias-surface-subtle);
 }
 
 .previewBox {
@@ -403,7 +424,7 @@
   border: 0;
   padding: 0;
   background: transparent;
-  color: var(--memory-brand);
+  color: var(--dsw-alias-brand-text);
   font: inherit;
   font-family: var(--ds-font-family-code, monospace);
   font-size: 0.94em;
@@ -461,7 +482,7 @@
   flex-direction: column;
   gap: 8px;
   width: 100%;
-  border: 1px solid var(--memory-brand-border);
+  border: 1px solid var(--dsw-alias-border-l3);
   border-radius: 14px;
   padding: 11px;
   background: var(--memory-card);
@@ -508,9 +529,9 @@
 }
 
 .checkboxOn {
-  border-color: var(--memory-brand);
-  background: var(--memory-brand);
-  color: #fff;
+  border-color: var(--dsw-alias-action-solid-bg);
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
 }
 
 .diffBox {
@@ -605,9 +626,9 @@
 
 .segmentButton {
   min-height: 34px;
-  border: 1px solid var(--memory-line);
+  border: 1px solid transparent;
   border-radius: 10px;
-  background: var(--memory-surface);
+  background: var(--dsw-alias-surface-subtle);
   color: var(--memory-text-2);
   font: inherit;
   font-size: 12px;
@@ -615,9 +636,9 @@
 }
 
 .segmentButtonOn {
-  border-color: var(--memory-brand-border);
-  background: var(--memory-brand-fill);
-  color: var(--memory-brand);
+  border-color: transparent;
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
   font-weight: 500;
 }
 

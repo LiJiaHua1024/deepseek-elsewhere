@@ -1,18 +1,12 @@
 .container {
-  --sync-surface: var(--settings-card, var(--dsw-alias-bg-layer-2, #ffffff));
-  --sync-bg: var(--settings-bg, var(--dsw-alias-bg-layer-1, #f8f8f8));
-  --sync-muted: var(--settings-muted, var(--dsw-alias-label-tertiary, #8c9097));
-  --sync-line: var(--settings-line, var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08)));
-  --sync-text: var(--dsw-alias-label-primary, #0f1115);
-  --sync-text-2: var(--dsw-alias-label-secondary, #5c6168);
-  --sync-brand: var(--dsw-alias-brand-primary, #4d6bfe);
-  --sync-brand-text: var(--dsw-alias-brand-text, #3964fe);
-  --sync-active-fill: var(--dsw-alias-button-ghost-active-fill, #edf3fe);
-  --sync-active-border: var(--dsw-alias-button-ghost-active-border, #b7c8fe);
-  --sync-green: var(--dsw-static-green-500, #22c55e);
-  --sync-amber-bg: var(--dsw-static-amber-100, rgb(254, 245, 231));
-  --sync-amber-text: var(--dsw-static-amber-600, rgb(221, 134, 41));
-  --sync-error: var(--dsw-alias-state-error-primary, #dc2626);
+  --sync-surface: var(--settings-card, var(--dsw-alias-bg-layer-2));
+  --sync-bg: var(--settings-bg, var(--dsw-alias-surface-subtle));
+  --sync-muted: var(--settings-muted, var(--dsw-alias-label-tertiary));
+  --sync-line: var(--settings-line, var(--dsw-alias-border-l2));
+  --sync-text: var(--dsw-alias-label-primary);
+  --sync-text-2: var(--dsw-alias-label-secondary);
+  --sync-brand-text: var(--dsw-alias-brand-text);
+  --sync-error: var(--dsw-alias-state-error-primary);
 
   display: flex;
   flex-direction: column;
@@ -22,31 +16,31 @@
   line-height: 1.45;
 }
 
-[data-ds-dark-theme] .container {
-  --sync-green: var(--dsw-static-green-400, #4ed17e);
-  --sync-amber-bg: var(--dsw-static-amber-900, rgb(39, 36, 31));
-  --sync-amber-text: var(--dsw-static-amber-400, rgb(247, 173, 49));
-}
-
 .androidContainer {
   gap: 14px;
 }
 
 .card {
-  border: 1px solid var(--sync-line);
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 14px;
   background: var(--sync-surface);
   overflow: hidden;
 }
 
 .cardPadded {
-  border: 1px solid var(--sync-line);
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 14px;
   background: var(--sync-surface);
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.androidContainer .card,
+.androidContainer .cardPadded {
+  border: 0;
+  border-radius: 16px;
 }
 
 .sectionTitle {
@@ -119,13 +113,8 @@ button.row {
   color: var(--sync-muted);
 }
 
-.valueGreen {
-  color: var(--sync-green);
-  font-weight: 500;
-}
-
 .valueAmber {
-  color: var(--sync-amber-text);
+  color: var(--dsw-alias-state-warn-text);
   font-weight: 500;
 }
 
@@ -140,6 +129,49 @@ button.row {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.cardActionButton {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 0;
+  border-top: 1px solid var(--sync-line);
+  background: transparent;
+  color: var(--sync-brand-text);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:active {
+    background: var(--settings-button, var(--dsw-alias-interactive-bg-active));
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.androidContainer .cardActionButton {
+  min-height: 48px;
+  font-size: 15.5px;
+
+  &:hover {
+    background: transparent;
+  }
+
+  &:active {
+    background: var(--settings-button);
+  }
 }
 
 .statusRow {
@@ -167,15 +199,15 @@ button.row {
 }
 
 .statusDotOk {
-  background: var(--sync-green);
+  background: var(--dsw-alias-state-success-dot);
 }
 
 .statusDotBusy {
-  background: var(--sync-brand);
+  background: var(--dsw-alias-label-secondary);
 }
 
 .statusDotWarn {
-  background: var(--sync-amber-text);
+  background: var(--dsw-alias-state-warn-text);
 }
 
 .statusDotErr {
@@ -195,13 +227,19 @@ button.row {
 }
 
 .noticeCard {
-  border: 1px solid var(--sync-active-border);
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 14px;
-  background: var(--sync-active-fill);
+  background: var(--dsw-alias-surface-subtle);
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.androidContainer .noticeCard {
+  border: 0;
+  border-radius: 16px;
+  background: var(--sync-surface);
 }
 
 .noticeHeader {
@@ -238,9 +276,9 @@ button.row {
   width: 100%;
   height: 40px;
   border: 0;
-  border-radius: 10px;
-  background: var(--sync-brand);
-  color: #fff;
+  border-radius: 12px;
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
   font: inherit;
   font-size: 14px;
   font-weight: 500;
@@ -258,8 +296,8 @@ button.row {
 .secondaryButton {
   height: 40px;
   padding: 0 14px;
-  border: 1px solid var(--sync-line);
-  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
   background: var(--sync-surface);
   color: var(--sync-text);
   font: inherit;
@@ -277,10 +315,21 @@ button.row {
   }
 }
 
+.androidContainer .secondaryButton {
+  border: 0;
+  background: var(--sync-surface);
+}
+
+.confirmDialog .secondaryButton,
+.androidContainer .confirmDialog .secondaryButton {
+  border: 0;
+  background: var(--dsw-alias-surface-subtle);
+}
+
 .dangerCardButton {
   width: 100%;
   height: 46px;
-  border: 1px solid var(--sync-line);
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 14px;
   background: var(--sync-surface);
   color: var(--sync-error);
@@ -298,14 +347,30 @@ button.row {
   }
 }
 
+.androidContainer .dangerCardButton {
+  border: 0;
+  border-radius: 16px;
+  min-height: 50px;
+  height: auto;
+
+  &:active {
+    background: var(--settings-button);
+  }
+}
+
 .segmented {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   padding: 4px;
   border-radius: 12px;
-  border: 1px solid var(--sync-line);
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--sync-surface);
+}
+
+.androidContainer .segmented {
+  border: 0;
+  border-radius: 16px;
 }
 
 .segmentButton {
@@ -321,9 +386,10 @@ button.row {
 }
 
 .segmentButtonActive {
-  background: var(--sync-active-fill);
-  border-color: var(--sync-active-border);
-  color: var(--sync-brand-text);
+  background: var(--dsw-alias-surface-subtle);
+  border-color: transparent;
+  color: var(--sync-text);
+  font-weight: 600;
 }
 
 .pills {
@@ -336,8 +402,8 @@ button.row {
   height: 30px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid var(--sync-line);
-  background: transparent;
+  border: 1px solid transparent;
+  background: var(--settings-bg, var(--dsw-alias-surface-subtle));
   color: var(--sync-text-2);
   font: inherit;
   font-size: 12.5px;
@@ -345,9 +411,9 @@ button.row {
 }
 
 .pillActive {
-  background: var(--sync-active-fill);
-  border-color: var(--sync-active-border);
-  color: var(--sync-brand-text);
+  background: var(--dsw-alias-action-solid-bg);
+  border-color: transparent;
+  color: var(--dsw-alias-action-solid-fg);
   font-weight: 500;
 }
 
@@ -370,8 +436,8 @@ button.row {
   height: 38px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 1px solid var(--sync-line);
-  background: var(--sync-bg);
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-surface-subtle);
   color: var(--sync-text);
   font: inherit;
   font-size: 13.5px;
@@ -379,7 +445,18 @@ button.row {
 
   &:focus {
     outline: none;
-    border-color: var(--sync-brand);
+    border-color: var(--sync-text);
+  }
+}
+
+.androidContainer .input {
+  height: 42px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--dsw-alias-surface-subtle);
+
+  &:focus {
+    border-color: var(--sync-text);
   }
 }
 
@@ -400,8 +477,8 @@ button.row {
 .amberBox {
   padding: 10px 12px;
   border-radius: 10px;
-  background: var(--sync-amber-bg);
-  color: var(--sync-amber-text);
+  background: var(--dsw-alias-state-warn-bg);
+  color: var(--dsw-alias-state-warn-text);
   font-size: 12.5px;
   line-height: 1.45;
 }
@@ -412,11 +489,16 @@ button.row {
   gap: 10px;
   padding: 14px 16px;
   border-radius: 14px;
-  border: 1px solid var(--sync-line);
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--sync-surface);
-  color: var(--sync-green);
+  color: var(--dsw-alias-state-success-text);
   font-weight: 600;
   font-size: 14px;
+}
+
+.androidContainer .greenStatusCard {
+  border: 0;
+  border-radius: 16px;
 }
 
 .dualButtons {
@@ -442,16 +524,16 @@ button.row {
 }
 
 .strengthMedium {
-  background: var(--sync-amber-text);
+  background: var(--dsw-alias-state-warn-text);
 }
 
 .strengthStrong {
-  background: var(--sync-green);
+  background: var(--dsw-alias-state-success-dot);
 }
 
 .feedbackOk {
   font-size: 12.5px;
-  color: var(--sync-green);
+  color: var(--dsw-alias-state-success-text);
 }
 
 .feedbackError {

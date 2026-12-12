@@ -79,8 +79,8 @@
 }
 
 .card {
-  border-radius: 16px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--settings-card, var(--dsw-alias-bg-layer-2));
   padding: 14px 16px;
   display: flex;
@@ -88,15 +88,17 @@
   gap: 12px;
 }
 
-.androidContainer .card {
-  border: 1px solid var(--dsw-alias-border-l1);
-}
-
 .groupedCard {
-  border-radius: 16px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--settings-card, var(--dsw-alias-bg-layer-2));
   overflow: hidden;
+}
+
+.androidContainer .card,
+.androidContainer .groupedCard {
+  border: 0;
+  border-radius: 16px;
 }
 
 .groupedRow {
@@ -149,7 +151,7 @@
   border: 0;
   padding: 0;
   background: transparent;
-  color: var(--dsw-alias-brand-text, #3964fe);
+  color: var(--dsw-alias-brand-text);
   font: inherit;
   font-size: 12.5px;
   font-weight: 500;
@@ -182,8 +184,8 @@
 .segmentBtn {
   padding: 9px 10px;
   border-radius: 12px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  background: var(--settings-bg, var(--dsw-alias-bg-skeleton));
+  border: 1px solid transparent;
+  background: var(--settings-bg, var(--dsw-alias-surface-subtle));
   color: var(--dsw-alias-label-secondary);
   font: inherit;
   font-size: 13px;
@@ -201,9 +203,9 @@
 }
 
 .segmentBtnActive {
-  background: var(--dsw-alias-button-ghost-active-fill, #edf3fe);
-  color: var(--dsw-alias-brand-text, #3964fe);
-  border-color: var(--dsw-alias-button-ghost-active-border, #b7c8fe);
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
+  border-color: transparent;
   font-weight: 500;
 }
 
@@ -216,8 +218,8 @@
 .chipBtn {
   padding: 6px 11px;
   border-radius: 12px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  background: var(--settings-bg, var(--dsw-alias-bg-skeleton));
+  border: 1px solid transparent;
+  background: var(--settings-bg, var(--dsw-alias-surface-subtle));
   color: var(--dsw-alias-label-secondary);
   font: inherit;
   font-size: 12px;
@@ -225,9 +227,9 @@
 }
 
 .chipBtnActive {
-  background: var(--dsw-alias-button-ghost-active-fill, #edf3fe);
-  color: var(--dsw-alias-brand-text, #3964fe);
-  border-color: var(--dsw-alias-button-ghost-active-border, #b7c8fe);
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
+  border-color: transparent;
   font-weight: 500;
 }
 
@@ -258,7 +260,8 @@
   font-variant-numeric: tabular-nums;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12.5px;
-  color: var(--dsw-alias-brand-text, #3964fe);
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
 }
 
 .slider {
@@ -277,7 +280,7 @@
     width: 16px;
     height: 16px;
     border-radius: 9999px;
-    background: var(--dsw-alias-brand-primary, #3964fe);
+    background: var(--dsw-alias-action-solid-bg);
     cursor: pointer;
   }
 }
@@ -312,8 +315,8 @@
   width: 100%;
   padding: 11px 12px;
   border-radius: 12px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  background: var(--settings-bg, var(--dsw-alias-bg-skeleton));
+  border: 1px solid transparent;
+  background: var(--settings-bg, var(--dsw-alias-surface-subtle));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -324,8 +327,8 @@
 }
 
 .radioCardActive {
-  background: var(--dsw-alias-button-ghost-active-fill, #edf3fe);
-  border-color: var(--dsw-alias-button-ghost-active-border, #b7c8fe);
+  background: var(--dsw-alias-surface-subtle);
+  border-color: var(--dsw-alias-label-primary);
 }
 
 .radioTitle {
@@ -335,7 +338,8 @@
 }
 
 .radioCardActive .radioTitle {
-  color: var(--dsw-alias-brand-text, #3964fe);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
 }
 
 .radioDesc {
@@ -347,17 +351,17 @@
 .checkMark {
   font-size: 14px;
   font-weight: 700;
-  color: var(--dsw-alias-brand-text, #3964fe);
+  color: var(--dsw-alias-label-primary);
   flex-shrink: 0;
 }
 
 .previewButton {
   width: 100%;
   padding: 11px 16px;
-  border-radius: 16px;
-  border: 1px solid var(--dsw-alias-button-ghost-active-border, #b7c8fe);
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--settings-card, var(--dsw-alias-bg-layer-2));
-  color: var(--dsw-alias-brand-text, #3964fe);
+  color: var(--dsw-alias-brand-text);
   font: inherit;
   font-size: 13.5px;
   font-weight: 500;
@@ -372,9 +376,14 @@
   }
 }
 
+.androidContainer .previewButton {
+  border: 0;
+  border-radius: 16px;
+}
+
 .previewButtonPlaying {
-  background: var(--dsw-alias-brand-primary, #3964fe);
-  color: #fff;
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
   border-color: transparent;
 }
 
@@ -395,8 +404,8 @@
   box-sizing: border-box;
   padding: 9px 11px;
   border-radius: 12px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-layer-3, var(--dsw-specific-login-input));
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-surface-subtle);
   color: var(--dsw-alias-label-primary);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
@@ -404,8 +413,13 @@
   outline: none;
 
   &:focus {
-    border-color: var(--dsw-alias-brand-primary, #3964fe);
+    border-color: var(--dsw-alias-label-primary);
   }
+}
+
+.androidContainer .monoInput {
+  border: 1px solid transparent;
+  background: var(--dsw-alias-surface-subtle);
 }
 
 .dividerTop {
@@ -422,9 +436,13 @@
   gap: 8px;
   padding: 9px 12px;
   border-radius: 12px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--settings-card, var(--dsw-alias-bg-layer-2));
   color: var(--settings-muted, var(--dsw-alias-label-tertiary));
+}
+
+.androidContainer .searchBox {
+  border: 0;
 }
 
 .searchInput {
@@ -448,18 +466,24 @@
 .filterPill {
   padding: 5px 12px;
   border-radius: 9999px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  background: var(--settings-card, var(--dsw-alias-bg-layer-2));
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--settings-card, var(--dsw-alias-surface-subtle));
   color: var(--dsw-alias-label-secondary);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 
-.filterPillActive {
-  background: var(--dsw-alias-button-ghost-active-fill, #edf3fe);
-  color: var(--dsw-alias-brand-text, #3964fe);
-  border-color: var(--dsw-alias-button-ghost-active-border, #b7c8fe);
+.androidContainer .filterPill {
+  border: 0;
+  background: var(--settings-card, var(--dsw-alias-bg-layer-2));
+}
+
+.filterPillActive,
+.androidContainer .filterPillActive {
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
+  border-color: transparent;
   font-weight: 500;
 }
 
@@ -476,7 +500,7 @@
 }
 
 .voiceRowSelected {
-  background: var(--dsw-alias-button-ghost-active-fill, #edf3fe);
+  background: var(--dsw-alias-surface-subtle);
 }
 
 .voiceSelectBtn {
@@ -500,7 +524,8 @@
 }
 
 .voiceRowSelected .voiceName {
-  color: var(--dsw-alias-brand-text, #3964fe);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
 }
 
 .voiceMeta {
@@ -533,8 +558,8 @@
 }
 
 .inlineSpeakBtnPlaying {
-  background: var(--dsw-alias-brand-primary, #3964fe);
-  color: #fff;
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
   border-color: transparent;
 }
 
@@ -543,7 +568,7 @@
   text-align: center;
   font-size: 14px;
   font-weight: 700;
-  color: var(--dsw-alias-brand-text, #3964fe);
+  color: var(--dsw-alias-label-primary);
 }
 
 .emptyState {
@@ -654,8 +679,8 @@
 .desktopTabBtn {
   padding: 7px 14px;
   border-radius: 10px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-skeleton);
+  border: 1px solid transparent;
+  background: var(--dsw-alias-surface-subtle);
   color: var(--dsw-alias-label-secondary);
   font: inherit;
   font-size: 13px;
@@ -663,8 +688,8 @@
 }
 
 .desktopTabBtnActive {
-  background: var(--dsw-alias-button-ghost-active-fill, #edf3fe);
-  color: var(--dsw-alias-brand-text, #3964fe);
-  border-color: var(--dsw-alias-button-ghost-active-border, #b7c8fe);
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
+  border-color: transparent;
   font-weight: 500;
 }

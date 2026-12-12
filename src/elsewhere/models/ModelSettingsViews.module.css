@@ -144,7 +144,7 @@
 }
 
 .statusDotReady {
-  background: var(--dsw-static-green-500, #22c55e);
+  background: var(--dsw-alias-state-success-dot);
 }
 
 .providerMeta {
@@ -228,8 +228,8 @@
 }
 
 .card {
-  border-radius: 16px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-skeleton);
   padding: 14px 16px;
   display: flex;
@@ -239,20 +239,22 @@
 
 .androidContainer .card {
   border: none;
+  border-radius: 16px;
   background: var(--settings-card, var(--dsw-alias-bg-layer-2));
   padding: 14px 16px;
   gap: 14px;
 }
 
 .listCard {
-  border-radius: 16px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-skeleton);
   overflow: hidden;
 }
 
 .androidContainer .listCard {
   border: none;
+  border-radius: 16px;
   background: var(--settings-card, var(--dsw-alias-bg-layer-2));
 }
 
@@ -377,7 +379,7 @@
   outline: none;
 
   &:focus {
-    border-color: var(--dsw-alias-brand-primary);
+    border-color: var(--dsw-alias-label-primary);
   }
 }
 
@@ -388,8 +390,9 @@
 
 .androidContainer .input {
   height: 44px;
+  border: 1px solid transparent;
   border-radius: 12px;
-  background: transparent;
+  background: var(--dsw-alias-surface-subtle);
   font-size: 15px;
 }
 
@@ -406,9 +409,9 @@
   height: 36px;
   padding: 0 14px;
   border: 0;
-  border-radius: 10px;
-  background: var(--dsw-alias-brand-primary);
-  color: #fff;
+  border-radius: 12px;
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
   font: inherit;
   font-size: 13.5px;
   font-weight: 500;
@@ -559,7 +562,7 @@
 .feedbackOk {
   font-size: 12.5px;
   line-height: 17px;
-  color: var(--dsw-static-green-500, #22c55e);
+  color: var(--dsw-alias-state-success-text);
 }
 
 .feedbackError {
@@ -666,12 +669,13 @@
 
 .circleBtnActive,
 .androidContainer .circleBtnActive {
-  border-color: var(--dsw-alias-brand-primary);
-  background: var(--dsw-alias-brand-primary);
-  color: #fff;
+  border-color: var(--dsw-alias-action-solid-bg);
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
 
   &:hover {
-    background: var(--dsw-alias-button-primary-hover);
+    background: var(--dsw-alias-action-solid-bg);
+    opacity: 0.88;
   }
 }
 
@@ -716,17 +720,21 @@
   outline: none;
 
   &:focus {
-    border-color: var(--dsw-alias-brand-primary);
+    border-color: var(--dsw-alias-label-primary);
   }
 }
 
 .androidContainer .searchInput {
   height: 44px;
   padding-left: 38px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 12px;
   background: var(--settings-card, var(--dsw-alias-bg-layer-2));
   font-size: 15px;
+
+  &:focus {
+    border-color: var(--dsw-alias-label-primary);
+  }
 }
 
 .androidContainer .searchIcon {
@@ -784,7 +792,9 @@
 
   .input {
     height: 44px;
+    border: 1px solid transparent;
     border-radius: 12px;
+    background: var(--dsw-alias-surface-subtle);
     font-size: 15px;
   }
 

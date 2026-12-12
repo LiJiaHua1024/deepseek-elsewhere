@@ -56,8 +56,8 @@
 }
 
 .card {
-  border-radius: 16px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-skeleton);
   padding: 14px 16px;
   display: flex;
@@ -67,19 +67,21 @@
 
 .androidContainer .card {
   border: none;
+  border-radius: 16px;
   background: var(--settings-card, var(--dsw-alias-bg-layer-2));
   gap: 14px;
 }
 
 .listCard {
-  border-radius: 16px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-skeleton);
   overflow: hidden;
 }
 
 .androidContainer .listCard {
   border: none;
+  border-radius: 16px;
   background: var(--settings-card, var(--dsw-alias-bg-layer-2));
 }
 
@@ -103,8 +105,8 @@
   height: 32px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-base);
+  border: 1px solid transparent;
+  background: var(--settings-bg, var(--dsw-alias-surface-subtle));
   color: var(--dsw-alias-label-secondary);
   font: inherit;
   font-size: 13px;
@@ -123,10 +125,15 @@
 }
 
 .chipSelected {
-  border-color: var(--dsw-alias-brand-primary);
-  background: var(--dsw-alias-button-ghost-active-fill);
-  color: var(--dsw-alias-brand-text);
+  border-color: transparent;
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
   font-weight: 500;
+
+  &:hover {
+    background: var(--dsw-alias-action-solid-bg);
+    opacity: 0.9;
+  }
 }
 
 .sectionLabel {
@@ -259,15 +266,20 @@
   outline: none;
 
   &:focus {
-    border-color: var(--dsw-alias-brand-primary);
+    border-color: var(--dsw-alias-label-primary);
   }
 }
 
 .androidContainer .input {
   height: 44px;
+  border: 1px solid transparent;
   border-radius: 12px;
-  background: transparent;
+  background: var(--dsw-alias-surface-subtle);
   font-size: 15px;
+
+  &:focus {
+    border-color: var(--dsw-alias-label-primary);
+  }
 }
 
 .textarea {
@@ -286,17 +298,23 @@
   outline: none;
 
   &:focus {
-    border-color: var(--dsw-alias-brand-primary);
+    border-color: var(--dsw-alias-label-primary);
   }
 }
 
 .androidContainer .textarea {
   min-height: 224px;
   padding: 12px 14px;
-  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--dsw-alias-surface-subtle);
   font-size: 15px;
   line-height: 22px;
   resize: none;
+
+  &:focus {
+    border-color: var(--dsw-alias-label-primary);
+  }
 }
 
 .primaryButton {
@@ -306,9 +324,9 @@
   height: 36px;
   padding: 0 14px;
   border: 0;
-  border-radius: 10px;
-  background: var(--dsw-alias-brand-primary);
-  color: #fff;
+  border-radius: 12px;
+  background: var(--dsw-alias-action-solid-bg);
+  color: var(--dsw-alias-action-solid-fg);
   font: inherit;
   font-size: 13.5px;
   font-weight: 500;
@@ -322,7 +340,7 @@
   height: 36px;
   padding: 0 12px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
   font: inherit;

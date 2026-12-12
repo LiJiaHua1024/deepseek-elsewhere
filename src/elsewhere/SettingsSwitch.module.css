@@ -1,9 +1,9 @@
 .switch {
-  --switch-width: 44px;
-  --switch-height: 26px;
+  --switch-width: 42px;
+  --switch-height: 25px;
   --thumb-inset: 3px;
-  --switch-off: var(--dsw-alias-border-l3);
-  --switch-on: var(--dsw-alias-brand-primary);
+  --switch-off: var(--dsw-alias-switch-off);
+  --switch-on: var(--dsw-alias-switch-on);
   position: relative;
   flex-shrink: 0;
   width: var(--switch-width);
@@ -35,7 +35,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--dsw-alias-brand-primary);
+    outline: 2px solid var(--dsw-alias-label-primary);
     outline-offset: 2px;
   }
 
@@ -57,13 +57,7 @@
 }
 
 [data-android] .switch {
-  --switch-width: 52px;
-  --switch-height: 32px;
-  --thumb-inset: 4px;
-  --switch-off: #e5e5e5;
-  --switch-on: #22c55e;
-}
-
-[data-android] [data-ds-dark-theme] .switch {
-  --switch-off: #48484a;
+  --switch-width: 46px;
+  --switch-height: 28px;
+  --thumb-inset: 3px;
 }

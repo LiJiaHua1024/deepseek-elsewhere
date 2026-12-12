@@ -192,18 +192,20 @@ export const CloudSyncHomeView = ({
           />
         </div>
         {config.enabled ? (
-          <div className={styles.syncPanel}>
-            <div className={styles.statusRow}>
-              <span className={styles.statusLeft}>
-                <span className={clsx(styles.statusDot, dotClass)} aria-hidden="true" />
-                <span>{statusText}</span>
-              </span>
-              {countText ? <span className={styles.statusCount}>{countText}</span> : null}
+          <>
+            <div className={styles.syncPanel}>
+              <div className={styles.statusRow}>
+                <span className={styles.statusLeft}>
+                  <span className={clsx(styles.statusDot, dotClass)} aria-hidden="true" />
+                  <span>{statusText}</span>
+                </span>
+                {countText ? <span className={styles.statusCount}>{countText}</span> : null}
+              </div>
+              {lastError && !syncing ? <div className={styles.errorNote}>{lastError}</div> : null}
             </div>
-            {lastError && !syncing ? <div className={styles.errorNote}>{lastError}</div> : null}
             <button
               type="button"
-              className={styles.primaryButton}
+              className={styles.cardActionButton}
               disabled={syncing}
               onClick={() => void runNow()}
             >
@@ -213,7 +215,7 @@ export const CloudSyncHomeView = ({
                   ? tx('正在同步…', 'Syncing…')
                   : tx('立即同步', 'Sync now')}
             </button>
-          </div>
+          </>
         ) : null}
       </div>
 
@@ -257,15 +259,7 @@ export const CloudSyncHomeView = ({
         >
           <span className={styles.rowLabel}>{tx('端到端加密', 'End-to-end encryption')}</span>
           <span className={styles.rowRight}>
-            <span
-              className={clsx(
-                needsUnlock
-                  ? styles.valueAmber
-                  : config.e2eeEnabled
-                    ? styles.valueGreen
-                    : undefined
-              )}
-            >
+            <span className={clsx(needsUnlock && styles.valueAmber)}>
               {encryptionLabel}
             </span>
             <span className={styles.chevron} aria-hidden="true">
