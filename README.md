@@ -30,6 +30,12 @@ Elsewhere 是一个面向日常与深度对话的纯粹 AI 聊天客户端，基
 
 > 当前源码构建的 APK 支持 Android 9（API 级别 28）及以上版本，前端兼容 WebView 63+。兼容测试覆盖 Android 10 的预装 WebView 74、升级后的 WebView 83、Android 11 的预装 WebView 83，以及 Chrome 63/64 时代内核的启动与设置交互。
 
+### 社区移植
+
+- **Windows 桌面端**：[elsewhere-windows](https://github.com/nakanotoyuta15/elsewhere-windows)（由 [@nakanotoyuta15](https://github.com/nakanotoyuta15) / 平沢十五 维护）
+
+> 以上为社区开发者独立维护的第三方移植版本，本仓库未对其代码质量、安全性及跨端兼容性进行审查或验证，相关问题请直接前往对应仓库反馈。
+
 ## 使用步骤
 
 1. 安装并打开 Elsewhere，点击左上角抽屉菜单进入「设置」。
