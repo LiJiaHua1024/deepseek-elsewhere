@@ -138,8 +138,8 @@ export const applyEvent = (
 }
 
 /**
- * 回复结束：未结束的思考块以当前时间收尾。
- * 安全拒绝（stop_reason: refusal）时已下发的思考与正文不能撤回，按协议要求由客户端丢弃，只保留工具块。
+ * 回复结束：未结束的思考块以当前时间收尾，运行中或待确认的客户端工具标为已停止。
+ * 拒答（stop_reason: refusal）时保留本地已收到的思考、正文与工具块，不丢弃原文。
  */
 export const settleReply = (
   reply: AssistantMessage,
@@ -150,18 +150,15 @@ export const settleReply = (
   ...reply,
   status,
   error,
-  blocks: reply.blocks.flatMap((block): ReplyBlock[] => {
-    if (reply.stopReason === 'refusal' && (block.type === 'thinking' || block.type === 'text')) {
-      return []
-    }
+  blocks: reply.blocks.map((block): ReplyBlock => {
     if (block.type === 'client_tool_call') {
       return block.status === 'running' || block.status === 'awaiting_confirmation'
-        ? [{ ...block, status: 'stopped', endedAt: block.endedAt ?? now }]
-        : [block]
+        ? { ...block, status: 'stopped', endedAt: block.endedAt ?? now }
+        : block
     }
     return block.type === 'thinking' && block.startedAt !== undefined && block.endedAt === undefined
-      ? [{ ...block, endedAt: now }]
-      : [block]
+      ? { ...block, endedAt: now }
+      : block
   }),
 })
 

@@ -1,3 +1,4 @@
+import { hasRefusedContent } from '../../elsewhere/refusal.js'
 import { getHighlightLang, isHighlightLoaded, loadHighlight } from '../markdown/highlight.js'
 import { loadFile } from './db.js'
 import { describeReply } from './describe.js'
@@ -11,7 +12,10 @@ export type ShareTurn = {
 }
 
 export const isShareableAssistant = (message: AssistantMessage): boolean => {
-  if ((message.status !== 'done' && message.status !== 'stopped') || message.stopReason === 'refusal') {
+  if (
+    (message.status !== 'done' && message.status !== 'stopped') ||
+    (message.stopReason === 'refusal' && !hasRefusedContent(message))
+  ) {
     return false
   }
   const view = buildReplyView(message, false)

@@ -172,13 +172,6 @@ export const buildSearchSnippet = (
 }
 
 const getAssistantSearchCandidates = (message: AssistantMessage): string[] => {
-  if (message.stopReason === 'refusal') {
-    const templates = message.blocks
-      .filter((block) => block.type === 'text' && block.isTemplate && block.text)
-      .map((block) => (block.type === 'text' ? block.text : ''))
-    return templates.length ? [templates.join('\n')] : []
-  }
-
   const answerParts: string[] = []
   const thinkingParts: string[] = []
   for (const block of message.blocks) {

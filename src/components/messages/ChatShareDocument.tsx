@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { forwardRef } from 'react'
+import { hasRefusedContent } from '../../elsewhere/refusal.js'
 import { useTranslate } from '../../i18n/index.js'
 import { describeReply } from '../../services/chat/describe.js'
 import type { ShareTurn } from '../../services/chat/shareImage.js'
@@ -35,8 +36,10 @@ export const ChatShareDocument = forwardRef<
           const hasDocs = Boolean(user?.files.some((file) => !file.isImage))
           const view = assistant ? buildReplyView(assistant, false) : null
           const notice = assistant ? describeReply(assistant) : null
-          const refused = assistant?.stopReason === 'refusal'
-          const answer = refused ? null : view?.answer ?? null
+          const hideRefused = Boolean(
+            assistant && assistant.stopReason === 'refusal' && !hasRefusedContent(assistant)
+          )
+          const answer = hideRefused ? null : view?.answer ?? null
           const hasResponse = Boolean(
             answer?.text || (notice?.presentation === 'response' && notice.text)
           )
@@ -81,7 +84,7 @@ export const ChatShareDocument = forwardRef<
               ) : null}
               {assistant && view ? (
                 <div className={styles.assistantBlock}>
-                  {refused ? null : (
+                  {hideRefused && view.steps.length === 0 ? null : (
                     <ReplyArea
                       message={assistant}
                       view={view}
@@ -109,7 +112,7 @@ export const ChatShareDocument = forwardRef<
                       disableLink={false}
                     />
                   ) : null}
-                  {!refused && view.searchResults.length > 0 ? (
+                  {!hideRefused && view.searchResults.length > 0 ? (
                     <div className={styles.summary}>
                       <SiteThumbnails sources={view.searchResults} />
                       <span>

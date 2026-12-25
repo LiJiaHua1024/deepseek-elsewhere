@@ -1,4 +1,5 @@
 import { createId } from '../../../utils/id.js'
+import { hasRefusedContent } from '../../../elsewhere/refusal.js'
 import { getVisibleMessages, normalizeSession } from '../branches.js'
 import type {
   AssistantMessage,
@@ -184,10 +185,10 @@ const canonicalAssistant = (message: AssistantMessage): CanonicalAssistant => {
       if (block.isTemplate) {
         hasTemplate = true
         templates += normalized
-      } else if (!refused) {
+      } else {
         text += normalized
       }
-    } else if (block.type === 'thinking' && !refused && block.thinking) {
+    } else if (block.type === 'thinking' && block.thinking) {
       thinking += block.thinking
     }
   }
@@ -200,7 +201,8 @@ const canonicalAssistant = (message: AssistantMessage): CanonicalAssistant => {
     templates,
     hasTemplate,
     canSynthesizeTemplate: Boolean(
-      (message.status === 'error' && message.error) || (!hasTemplate && refused)
+      (message.status === 'error' && message.error) ||
+        (!hasTemplate && refused && !hasRefusedContent(message))
     ),
     tools: canonicalTools(blocks),
     statusBucket: getStatusBucket(message),

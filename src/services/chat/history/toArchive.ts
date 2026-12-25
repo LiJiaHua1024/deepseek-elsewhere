@@ -1,4 +1,5 @@
 import type { ServerToolUseBlock } from '../../api/types.js'
+import { hasRefusedContent } from '../../../elsewhere/refusal.js'
 import { getVisibleMessages, normalizeSession } from '../branches.js'
 import { describeReply } from '../describe.js'
 import type { AssistantMessage, Message, ReplyBlock, Session, UserMessage } from '../types.js'
@@ -171,7 +172,7 @@ const assistantFragments = (message: AssistantMessage): Fragment[] => {
   const hasTemplate = blocks.some((block) => block.type === 'text' && block.isTemplate)
   if (
     (message.status === 'error' && message.error) ||
-    (!hasTemplate && message.stopReason === 'refusal')
+    (!hasTemplate && message.stopReason === 'refusal' && !hasRefusedContent(message))
   ) {
     const notice = describeReply(message)
     if (notice) {

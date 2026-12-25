@@ -235,7 +235,7 @@ export type CreateMessageRequest = {
 
 export type StopReason = 'end_turn' | 'max_tokens' | 'tool_use' | 'refusal'
 
-export type StopDetails = { type: 'refusal'; category: null; explanation: null }
+export type StopDetails = { type: 'refusal'; category: null; explanation: string | null }
 
 export type MessageUsage = {
   /** 未命中缓存的输入 Token */

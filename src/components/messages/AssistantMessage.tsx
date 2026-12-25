@@ -33,6 +33,7 @@ import { SiteThumbnails } from '../search/SiteLogo.js'
 import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
 import { AndroidTextSelection } from './AndroidTextSelection.js'
 import { PythonCharts } from '../../elsewhere/python/PythonCharts.js'
+import { hasRefusedContent } from '../../elsewhere/refusal.js'
 import { useText } from '../../elsewhere/text.js'
 import { useAttachmentProgress } from '../../elsewhere/attachments/progress.js'
 import { isTtsReady, useVoiceConfig } from '../../elsewhere/voice/config.js'
@@ -88,9 +89,9 @@ export const AssistantMessage = memo(function AssistantMessage({
   const view = useReplyView(message, streaming)
   const panelEntry = useSearchPanel((state) => state.entry)
   const notice = streaming ? null : describeReply(message)
-  // 安全拒绝：已下发的思考与正文按协议丢弃，只显示模板答复。
-  const refused = message.stopReason === 'refusal'
-  const answer = refused ? null : view.answer
+  // 拒答时保留本地已收到的思考、正文与工具步骤；仅在无原文时隐藏正文区域并回退到模板提示。
+  const hideRefusedBody = message.stopReason === 'refusal' && !hasRefusedContent(message)
+  const answer = hideRefusedBody ? null : view.answer
   const responseText = [answer?.text, notice?.presentation === 'response' ? notice.text : null]
     .filter(Boolean)
     .join('\n\n')
@@ -193,7 +194,7 @@ export const AssistantMessage = memo(function AssistantMessage({
       {searchHighlightNonce !== null ? (
         <div key={searchHighlightNonce} className={styles.searchHighlight} aria-hidden="true" />
       ) : null}
-      {refused ? null : (
+      {hideRefusedBody && view.steps.length === 0 ? null : (
         <ReplyArea
           message={message}
           view={view}
@@ -333,7 +334,7 @@ export const AssistantMessage = memo(function AssistantMessage({
               disableLink={false}
             />
           ) : notice ? (
-            <div className={styles.notice}>
+            <div className={clsx(styles.notice, notice.tone === 'muted' && styles.noticeMuted)}>
               <IconWarningOutline16 />
               <span>
                 {notice.text}
@@ -393,7 +394,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           </div>
         )
       ) : null}
-      {!streaming && !refused && !hasClientTools && view.searchResults.length > 0 ? (
+      {!streaming && !hideRefusedBody && !hasClientTools && view.searchResults.length > 0 ? (
         <div
           className={clsx(styles.summary, panelEntry === summaryEntry && styles.summaryActive)}
           role="button"
@@ -438,7 +439,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                 }
               />
             ) : null}
-            {responseText && !refused && canReadAloud ? (
+            {responseText && !hideRefusedBody && canReadAloud ? (
               <ReadAloudButton messageId={message.id} text={responseText} />
             ) : null}
             {canShare && onShare ? (
@@ -458,7 +459,7 @@ export const AssistantMessage = memo(function AssistantMessage({
               icon={<IconRefreshOutline16 />}
               tooltip={t('regenerate')}
               tooltipPlacement="bottom"
-              disabled={busy || refused}
+              disabled={busy}
               onClick={() => {
                 stopReadAloud()
                 regenerateReply(sessionId, message.id)

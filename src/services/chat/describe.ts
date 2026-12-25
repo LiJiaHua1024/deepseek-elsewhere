@@ -1,3 +1,4 @@
+import { getRefusalExplanation, hasRefusedContent } from '../../elsewhere/refusal.js'
 import { pickText } from '../../elsewhere/text.js'
 import { isTranslationKey, translate } from '../../i18n/index.js'
 import { classifyStatus } from '../api/errors.js'
@@ -6,8 +7,9 @@ import type { AssistantMessage } from './types.js'
 
 export type Notice = {
   text: string
-  /** 模板答复使用正文样式；其余统一为红色错误提示。 */
+  /** 模板答复使用正文样式；其余统一为提示样式（默认红色错误提示，muted 为中性说明）。 */
   presentation?: 'response'
+  tone?: 'muted'
   /** 需要用户处理的问题附带的操作 */
   action?: 'apiKey' | 'topUp'
   /** 错误或诊断提示不应被复制按钮当作助手正文复制。 */
@@ -54,8 +56,21 @@ export const describeReply = (reply: AssistantMessage): Notice | null => {
     return { text: template }
   }
   if (reply.stopReason === 'refusal') {
-    // 导入的拒绝回复优先展示归档中的模板，普通正文仍不可展示。
-    return { text: template || translate('replyRefused'), presentation: 'response' }
+    const explanation = getRefusalExplanation(reply)
+    if (hasRefusedContent(reply)) {
+      const { locale } = useSettings.getState()
+      const label = pickText(locale, '输出已因内容审核中止', 'Output stopped by content review')
+      return {
+        text: explanation ? `${label}\n${explanation}` : label,
+        tone: 'muted',
+        copyable: false,
+      }
+    }
+    const baseText = template || translate('replyRefused')
+    return {
+      text: explanation ? `${baseText}\n${explanation}` : baseText,
+      presentation: 'response',
+    }
   }
   if (template) {
     return { text: template, presentation: 'response' }

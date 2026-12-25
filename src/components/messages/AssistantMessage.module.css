@@ -167,6 +167,10 @@
   }
 }
 
+.noticeMuted {
+  color: var(--dsw-alias-label-tertiary);
+}
+
 .noticeAction {
   padding: 0;
   border: none;
