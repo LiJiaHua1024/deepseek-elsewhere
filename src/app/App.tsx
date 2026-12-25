@@ -22,6 +22,8 @@ import {
 import { SearchPanel } from '../components/search/SearchPanel.js'
 import { closeSearchPanel, useSearchPanel } from '../components/search/searchPanelState.js'
 import { useChatShare } from '../components/messages/chatShareState.js'
+import { UsageBreakdownSheet } from '../components/messages/UsageBreakdownSheet.js'
+import { closeUsageSheet, useUsageSheet } from '../components/messages/usageSheetState.js'
 import { SessionView } from '../components/session/SessionView.js'
 import { MobileHeader } from '../components/session/MobileHeader.js'
 import { Welcome } from '../components/session/Welcome.js'
@@ -328,6 +330,8 @@ export const App = () => {
   useEffect(closeSearchPanel, [activeId])
   // 工具详情抽屉只属于当前会话
   useEffect(closeToolDetail, [activeId])
+  // 用量详情弹窗只属于当前会话
+  useEffect(closeUsageSheet, [activeId])
   // 切换会话时停止朗读
   useEffect(stopReadAloud, [activeId])
   // Web 窄屏切换布局时收起抽屉；Android 跨 840dp 断点时与官方一致（窄→宽展开，宽→窄收起）
@@ -369,7 +373,9 @@ export const App = () => {
       if (useSettingsDialog.getState().open) {
         return
       }
-      if (document.querySelector('[role="dialog"]')) {
+      if (useUsageSheet.getState().message) {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      } else if (document.querySelector('[role="dialog"]')) {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       } else if (useSearchPanel.getState().entry) {
         closeSearchPanel()
@@ -426,6 +432,7 @@ export const App = () => {
           </div>
         </main>
         <SearchPanel />
+        <UsageBreakdownSheet />
       </div>
       {android ? <AndroidSettings chatFrame={frameRef} /> : <SettingsDialog />}
       <SessionStatusSheet />

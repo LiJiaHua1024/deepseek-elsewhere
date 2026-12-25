@@ -3,7 +3,6 @@ import { getHighlightLang, isHighlightLoaded, loadHighlight } from '../markdown/
 import { loadFile } from './db.js'
 import { describeReply } from './describe.js'
 import type { AssistantMessage, Message, UserMessage } from './types.js'
-import { buildReplyView } from './view.js'
 
 export type ShareTurn = {
   groupId: string
@@ -18,14 +17,25 @@ export const isShareableAssistant = (message: AssistantMessage): boolean => {
   ) {
     return false
   }
-  const view = buildReplyView(message, false)
+  for (const block of message.blocks) {
+    if (block.type === 'text') {
+      if (block.text.trim()) {
+        return true
+      }
+    } else if (block.type === 'thinking') {
+      if (block.thinking) {
+        return true
+      }
+    } else if (block.type === 'server_tool_use') {
+      if (block.input.action !== 'read_link') {
+        return true
+      }
+    } else if (block.type === 'client_tool_call') {
+      return true
+    }
+  }
   const notice = describeReply(message)
-  return Boolean(
-    view.answer?.markdown.trim() ||
-      view.steps.length > 0 ||
-      view.searchResults.length > 0 ||
-      (notice?.presentation === 'response' && notice.text.trim())
-  )
+  return Boolean(notice?.presentation === 'response' && notice.text.trim())
 }
 
 export const buildShareTurns = (messages: readonly Message[]): ShareTurn[] => {
